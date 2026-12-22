@@ -2,6 +2,8 @@
 
 欢迎用中文或英文提交 [Issue](https://github.com/lishibin/dsh-session-router/issues/new/choose) 和 Pull Request。最有用的路由反馈通常只需要两个虚构项目、几条对话和预期的目标会话。
 
+如果你试用了其他 DSH 版本、浏览器或操作系统，欢迎提交[兼容性报告](https://github.com/lishibin/dsh-session-router/issues/new?template=compatibility.md)。只需列出实际检查过的项目。
+
 ## 报告问题
 
 - 写明插件、DSH、Node.js、浏览器与操作系统版本，以及当时选择的路由方式。复现时如果用了别名、图钉或回复箭头，请一并说明。
@@ -17,6 +19,8 @@
 ## Development
 
 Issues and pull requests in Chinese or English are welcome. A useful routing report includes a small fictional example, the intended project and thread, the observed result, the routing mode and the versions involved. Remove private text, credentials, profile data and login URLs. Use [private reporting](SECURITY.md) for security issues.
+
+Trying another DSH version or platform? Share the results you observed in a [compatibility report](https://github.com/lishibin/dsh-session-router/issues/new?template=compatibility.md). The Markdown template is also available to GitHub CLI users.
 
 Fork this repository, create a branch from `main` and use Node.js 24.9 or newer with npm. Run these checks from the repository root.
 
