@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>One Chat</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./ui.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1 id="title"></h1>
+    <button type="button" id="activity" class="pill" hidden></button>
+    <div class="spacer"></div>
+    <button type="button" id="projects"></button>
+    <button type="button" id="settings" class="square"></button>
+  </header>
+  <div id="offline" class="notice" role="alert" hidden></div>
+  <main id="timeline" tabindex="0">
+    <section id="welcome" hidden></section>
+    <div class="column" id="thread">
+      <button type="button" id="earlier" class="pill" hidden></button>
+      <div id="messages" role="list"></div>
+    </div>
+  </main>
+  <footer>
+    <section class="column" id="dock">
+      <button id="latest" class="square" type="button" hidden></button>
+      <div id="notice" role="status" hidden></div>
+      <form id="composer">
+        <textarea id="input" rows="2" maxlength="32000" required></textarea>
+        <div class="tools">
+          <button id="target" type="button" aria-haspopup="dialog"></button>
+          <button id="unpin" class="square" hidden type="button"></button>
+          <div class="spacer"></div>
+          <button id="overview" type="button"></button>
+          <button type="submit" id="send" class="square" disabled></button>
+        </div>
+      </form>
+      <div id="privacy"></div>
+    </section>
+  </footer>
+  <dialog id="sheet" aria-labelledby="caption">
+    <header>
+      <h2 id="caption"></h2>
+      <button id="close" class="square" type="button"></button>
+    </header>
+    <section id="sheet-content"></section>
+    <div id="dialog-error" role="alert" hidden></div>
+    <div class="actions" id="actions"></div>
+  </dialog>
+</body>
+</html>
