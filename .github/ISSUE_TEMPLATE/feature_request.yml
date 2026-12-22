@@ -1,0 +1,21 @@
+name: "功能建议 · Feature request"
+description: "描述你想完成的任务。Describe a task you would like One Chat to handle."
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请勿分享私人对话、路径或登录信息。Use fictional names and messages, and omit credentials.
+  - type: textarea
+    id: task
+    attributes:
+      label: "使用场景 · What are you trying to do?"
+      description: "举一个简短的例子，并描述目前遇到的困难。Give a short example and explain the difficulty."
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: "期望行为 · How should One Chat respond?"
+      description: "它应该选择哪个项目或会话？何时应请求确认？Which project or thread should it use, and when should it ask?"
+    validations:
+      required: true

@@ -2,7 +2,7 @@
 
 ## 0.1.0 · 2026-12-22
 
-Initial local release of One Chat for DeepSeek Harness Web.
+First public release of One Chat for DeepSeek Harness Web.
 
 - One transcript, optional browser landing page, project discovery, aliases, pins and one-message destinations.
 - Local and model-assisted routing, confirmation, cold session resumption and new conversations.

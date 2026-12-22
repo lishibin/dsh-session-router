@@ -1,25 +1,34 @@
 # One Chat · DSH 总会话
 
-[English](README.en.md) · [测试和实现说明](docs/engineering.md) · [变更记录](CHANGELOG.md) · [MIT](LICENSE)
+[English](README.en.md) · [下载 v0.1.0](https://github.com/lishibin/dsh-session-router/releases/tag/v0.1.0) · [工程说明](docs/engineering.md) · [参与贡献](https://github.com/lishibin/dsh-session-router/blob/main/CONTRIBUTING.md) · [MIT](LICENSE)
 
 用一个输入框管理多个 DeepSeek Harness 项目。说“FrameTwice 给产品演示想一句开场白”，再说“Locale Pinch 把‘添加语言’翻译成日文”，接着说“继续，再给一个更简短的版本”。第三条会回到 Locale Pinch，两个项目仍然各自保留上下文。
 
 ![两个项目与一次追问都在总会话中完成](docs/one-chat.png)
 
-*真实 DSH Web 界面。截图和下方示例使用临时工作区及模拟模型回复。*
+*这是一个独立开发的 DSH Web 社区插件。截图来自真实浏览器，使用临时工作区及模拟模型回复。*
 
 ## 安装
 
 需要能正常启动的 DSH Web、模型配置及其所需的 Node.js 环境。测试环境使用 Node.js 24.22.3、DSH 0.2.2-rc.5 和 0.3.0-rc.4。插件只注册在安装时选择的 Web 配置中。
 
-将当前目录切换到安装包所在目录。若已有 DSH Web 在运行，完成安装后重启该实例。
+从 GitHub 下载[插件安装包](https://github.com/lishibin/dsh-session-router/releases/download/v0.1.0/dsh-session-router-0.1.0.tgz)和[校验文件](https://github.com/lishibin/dsh-session-router/releases/download/v0.1.0/SHA256SUMS)，将两个文件放在同一目录。也可以用 GitHub CLI 下载这两个文件。
 
 ```bash
-dsh plugin --profile web add "$PWD/dsh-session-router-0.1.0.tgz"
+gh release download v0.1.0 --repo lishibin/dsh-session-router \
+  --pattern 'dsh-session-router-0.1.0.tgz' --pattern 'SHA256SUMS'
+```
+
+在下载目录执行校验和安装。以下命令适用于 macOS 和装有 `shasum` 的 Linux。也可用 `sha256sum -c SHA256SUMS` 校验。校验失败请停止安装。
+
+```bash
+shasum -a 256 -c SHA256SUMS && dsh plugin --profile web add "$PWD/dsh-session-router-0.1.0.tgz"
 dsh web
 ```
 
-从源码构建安装包可先执行 `npm ci` 和 `npm pack`。安装时 DSH 使用 pnpm 解析运行依赖。使用这个本地包无需单独部署服务或填写插件专用密钥。
+如果 DSH Web 已经在运行，安装后重启该实例。安装时 DSH 使用 pnpm 解析运行依赖。插件复用 DSH 的模型配置。
+
+从源码构建时，在仓库根目录执行 `npm ci` 和 `npm pack`，然后用 `dsh plugin --profile web add` 安装本地构建的 `.tgz`。GitHub 提供的 Source code 压缩包用于开发。[查看本版本测试记录](https://github.com/lishibin/dsh-session-router/blob/v0.1.0/VERIFICATION.md)。
 
 普通首页默认进入“总会话”。如果当前页面有指定目标的链接，或你已关闭首页偏好，从侧栏或“更多”打开“总会话”。右上角可以调整项目范围和路由方式。DSH 原生入口仍然可用。
 

@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "description": "One conversation for all DeepSeek Harness projects. Route requests, resume threads and follow replies inside DSH Web.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lishibin/dsh-session-router.git"
+  },
+  "homepage": "https://github.com/lishibin/dsh-session-router#readme",
+  "bugs": {
+    "url": "https://github.com/lishibin/dsh-session-router/issues"
+  },
   "keywords": [
     "dsh-plugin",
     "deepseek-harness",

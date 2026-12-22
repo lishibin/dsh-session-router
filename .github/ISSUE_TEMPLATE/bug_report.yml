@@ -1,0 +1,38 @@
+name: "问题反馈 · Bug report"
+description: "报告路由、安装或界面问题。Report a routing, installation or UI problem."
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请使用虚构数据，移除密钥、登录链接、真实路径、项目和会话内容。安全问题请[私下报告](https://github.com/lishibin/dsh-session-router/security/advisories/new)。
+        Use fictional examples. Remove secrets, login links, private paths, projects and transcripts. [Report security issues privately](https://github.com/lishibin/dsh-session-router/security/advisories/new).
+  - type: input
+    id: versions
+    attributes:
+      label: "版本与环境 · Versions and environment"
+      placeholder: "One Chat, DSH, Node.js, OS, browser"
+    validations:
+      required: true
+  - type: dropdown
+    id: routing
+    attributes:
+      label: "路由方式 · Routing mode"
+      options:
+        - "自动选择 · Auto"
+        - "发送前确认 · Ask first"
+        - "仅本地路由 · Local rules"
+        - "不适用或不确定 · N/A or unsure"
+  - type: textarea
+    id: steps
+    attributes:
+      label: "最小复现步骤 · Steps to reproduce"
+      description: "如果涉及路由，请说明别名、图钉和上一次对话。Include aliases, pins and prior turns when relevant."
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: "期望与实际结果 · Expected and actual results"
+      description: "请说明预期项目和会话，使用虚构名称。Use fictional names for the target project and thread."
+    validations:
+      required: true

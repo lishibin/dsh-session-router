@@ -5,10 +5,10 @@
 ## 交付文件
 
 ```text
-0bce0cce48fed996fb9c2805cdf38d50ea68dd68c3e99ed5627667655fec4de9  dsh-session-router-0.1.0.tgz
+54cad8fb5286f051968b63f7058c43c40b00497756a4476b733a581603d21340  dsh-session-router-0.1.0.tgz
 ```
 
-两个版本都安装了上述同一文件。解压后对比了 `src`、`docs` 和 `package.json`，内容与工作目录一致。
+两个版本都安装了上述同一文件。安装包内的 27 个文件均与源码逐字节比对，包含 `src`、`docs`、清单、插件配置、许可证和说明文档。
 
 ## 自动检查
 

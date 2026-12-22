@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "私下报告安全问题 · Report a vulnerability privately"
+    url: https://github.com/lishibin/dsh-session-router/security/advisories/new
+    about: "请勿在公开 Issue 分享敏感细节。Keep sensitive details out of public issues."

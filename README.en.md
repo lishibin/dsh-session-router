@@ -1,25 +1,34 @@
 # One Chat for DeepSeek Harness
 
-[中文](README.md) · [Engineering and tests](docs/engineering.md) · [Changes](CHANGELOG.md) · [MIT](LICENSE)
+[中文](README.md) · [Download v0.1.0](https://github.com/lishibin/dsh-session-router/releases/tag/v0.1.0) · [Engineering](docs/engineering.md) · [Contribute](https://github.com/lishibin/dsh-session-router/blob/main/CONTRIBUTING.md) · [MIT](LICENSE)
 
 Use one conversation to work across DSH projects. Ask FrameTwice for an opening line, ask Locale Pinch for a translation, then say “Continue with a shorter version.” The follow-up returns to Locale Pinch. Each project keeps its own native history.
 
 ![Two projects and a follow-up in DSH Web](docs/one-chat.png)
 
-*Real DSH Web UI with test workspaces and simulated model replies.*
+*An independent community plugin for DSH Web. Screenshots show the real browser UI with test workspaces and simulated model replies.*
 
 ## Install
 
 Use an existing DSH Web setup with a configured model. Tests used Node.js 24.22.3 and DSH 0.2.2-rc.5 and 0.3.0-rc.4. Use a Node version supported by your installed DSH.
 
-From the directory containing the archive, run the following commands. Restart any existing Web instance after installation.
+Save the [plugin archive](https://github.com/lishibin/dsh-session-router/releases/download/v0.1.0/dsh-session-router-0.1.0.tgz) and [checksum file](https://github.com/lishibin/dsh-session-router/releases/download/v0.1.0/SHA256SUMS) in the same directory. You can also download both with GitHub CLI.
 
 ```bash
-dsh plugin --profile web add "$PWD/dsh-session-router-0.1.0.tgz"
+gh release download v0.1.0 --repo lishibin/dsh-session-router \
+  --pattern 'dsh-session-router-0.1.0.tgz' --pattern 'SHA256SUMS'
+```
+
+Verify and install from that directory on macOS or Linux with `shasum`. On systems with GNU coreutils you can use `sha256sum -c SHA256SUMS` instead. Stop if verification fails.
+
+```bash
+shasum -a 256 -c SHA256SUMS && dsh plugin --profile web add "$PWD/dsh-session-router-0.1.0.tgz"
 dsh web
 ```
 
-To build the archive from source, run `npm ci` and `npm pack`. DSH uses pnpm to resolve the runtime dependency. No separate daemon or plugin API key is required.
+Restart an existing Web instance after installation. DSH uses pnpm to resolve the runtime dependency. One Chat uses your DSH model configuration.
+
+To work from source, run `npm ci` and `npm pack` in the repository root, then install the locally built `.tgz` with `dsh plugin --profile web add`. The GitHub source archives are for development. See the [release test results](https://github.com/lishibin/dsh-session-router/blob/v0.1.0/VERIFICATION.md).
 
 One Chat opens on an ordinary visit to the Web home page. Links with a destination preserve that destination. You can change the startup preference in Routing settings and return through the sidebar or More.
 
