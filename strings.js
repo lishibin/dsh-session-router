@@ -8,7 +8,7 @@ export const strings = {
   installCli: ['使用终端', 'Terminal'],
   installStep: ['运行以下命令，完成后启动或重启 DSH Web。', 'Run this command, then start or restart DSH Web.'],
   installMarket: ['使用插件索引', 'Plugin index'],
-  marketStep: ['若有“自定义插件索引”实验功能，先在插件页开启，再到“发现”添加以下索引地址。选择 One Chat，核对提交后确认安装。', 'With the experimental Custom plugin indexes feature enabled, open Plugins → Discover and add this source. Select One Chat and check the commit before confirming.'],
+  marketStep: ['在插件页开启“自定义插件索引”，到“发现”添加以下地址，关闭“索引源”窗口。点击 One Chat 旁的“安装”，核对提交。安装完成后点击“立即启用”。', 'Enable Custom plugin indexes under Experimental plugins. In Discover, add this source and close the dialog. Click Install next to One Chat and verify the commit. After installation, select Enable now.'],
   verified: ['已测试的 DSH 版本', 'Tested DSH versions'],
   safety: ['独立社区插件。自动模式可能使用已配置的模型进行分类。仅本地路由可跳过这次额外调用。', 'Independent community plugin. Auto mode may use your provider for classification. Local rules skip that extra call.'],
   release: ['下载与校验', 'Release & checksum'],
