@@ -1,6 +1,29 @@
 # One Chat 验证记录
 
-## 2026 年 12 月 26 日 · 公开安装和交互演示
+## 2026 年 12 月 26 日 · v0.2.0 发布包
+
+环境为 macOS、Node.js 24.22.3、npm 11.19.1 和 Chrome。DSH 测试使用独立临时配置、示例项目和回环模拟服务。没有读取真实用户会话或调用在线模型。
+
+```text
+8e4a60bcc85a0325911a96b780c4ae1e309114b7533ef0436c220cc20fbc77e3  dsh-session-router-0.2.0.tgz
+```
+
+| 检查 | 结果 |
+| --- | --- |
+| `npm test` | 58 项通过，无跳过 |
+| `npm run check` | 41 个 JavaScript 模块及 30 个安装包条目通过 |
+| `npm run eval:routing -- --compare` | [固定的 127 个合成案例](docs/routing.md)从 92 个通过提升至 127 个通过。调试使用了这些用例，真实请求准确率仍未知 |
+| `npm run test:demo -- --screens` | 13 组视口和语言检查，中英文交互通过，预览反馈草稿不会发出网络请求 |
+| `npm run test:host -- --release --browser` | DSH 0.2.2-rc.5，中英文界面和服务端检查通过 |
+| `npm run test:host -- --next --release --browser` | DSH 0.3.0-rc.4，同一压缩包通过 |
+| `npm run test:host -- --release --upgrade` | DSH 0.2.2-rc.5，从 v0.1.0 升级、换回旧版、再次升级通过 |
+| `npm run test:host -- --next --release --upgrade` | DSH 0.3.0-rc.4，相同往返测试通过 |
+
+确认两个独立任务的续做预览后，原会话分别收到一次原文。取消另一条预览时收到零条。旧版可以重新读取含待确认记录的配置。新版再次打开时保留历史、别名和预览，重复确认未造成额外投递。旧版界面只显示普通分发卡片。跨版本切换前建议先处理重要的待确认任务。
+
+压缩包中的 30 个文件逐一与源文件比对。使用干净的 Git 源码、`npm ci --offline --ignore-scripts` 和 `npm pack --ignore-scripts` 重建，两个安装包逐字节一致。详见[工程说明](docs/engineering.md)。GitHub 反馈测试止于核对链接和本地预览，没有代用户提交 Issue。
+
+## 2026 年 12 月 26 日 · v0.1.0 公开安装和交互演示
 
 以下检查覆盖新增的[交互演示](https://lishibin.github.io/dsh-session-router/?lang=zh)、[单插件索引](https://lishibin.github.io/dsh-session-router/index.json)和安装说明。环境为 macOS、Node.js 24.22.3、pnpm 10.28.0 和 Chrome。所用插件仍为 [v0.1.0](https://github.com/lishibin/dsh-session-router/releases/tag/v0.1.0)。`src/` 与该标签对应的 [e0b9188](https://github.com/lishibin/dsh-session-router/commit/e0b918814adcf4e99969417724ef85b2c6ef2d41) 一致。
 
