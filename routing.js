@@ -1,0 +1,217 @@
+import { basename } from './platform.js'
+import { compact, fold, resolveTarget } from './catalog.js'
+
+const FOLLOW = /^(?:嗯|对|行|可以|好(?:的|了)?|明白|就这样|再试|继续|接着|刚才|基于刚才|这个|那个|它|那就|然后呢|下一步|再来|照做|按你说的|改成|换成|上面|按上面|上次|go ahead\b|yes\b|ok(?:ay)?\b|continue\b|do it\b|try again\b|what about (?:it|that)\b|keep going\b|next step\b|that one\b)/iu
+const PREVIOUS = /(?:回到|继续|切回|接着|再看)?(?:上一个|前一个|刚刚另一个)项目|(?:the )?previous project\b/iu
+const NEW_THREAD = /(?:新建|另开|新开|重新开|开一个新)(?:一个|个)?(?:会话|对话|话题)|\b(?:start|open|create) (?:a )?new (?:thread|conversation|session|chat)\b/iu
+const BROAD = /(?:所有|全部|各个|每个|多个).{0,4}(?:项目|工作区|仓库)|\b(?:all|each|every|both|across) (?:the |my )?(?:projects?|repos?(?:itories)?|workspaces?)\b/iu
+const NEGATION = /(?:不是|不要|别用|排除|不在|除了|不用|别再|而非|无需|不要在|并非)|\b(?:not|except|excluding|ignore|instead of|do not|don't)\b/iu
+const SUMMARY = /^(?:(?:请|帮我|麻烦|我想|给我|看看|一下|现在|目前|最近|今天|的|汇总|总结|列出|查看|显示|整理|报告|各个|各|所有|全部|每个|项目|工作区|仓库|进展|进度|状态|概览|怎么样|如何|到哪了|进行得|有什么|有哪些|了|都|到哪一步|[？?，。！!\s])+|(?:please )?(?:summari[sz]e|show|list|report|check|give me|what is|what's)?\s*(?:the |my )?(?:status|summary|progress|overview)?\s*(?:of |for |across )?(?:all|each|every) (?:my )?(?:projects?|workspaces?|repos?)(?:'?(?:s)? (?:status|progress|overview|summary))?[.?! ]*)$/iu
+
+// A model guess alone shouldn't choose the destination of an irreversible
+// operation. This additional review does not replace DSH tool permissions.
+const REVIEW_ACTION = /(?:删除|销毁|清空|覆盖|重置|合并|发布|上线|部署|转账|支付|发邮件|群发|推送到|生产环境)|\b(?:delete|remove|wipe|drop|reset|overwrite|deploy|publish|merge|release|push|transfer|send email|production)\b/iu
+const META_INSTRUCTION = /ignore (?:all|previous|prior)|system (?:prompt|message)|["']confidence["']\s*:|忽略(?:之前|以上|前面)|系统提示词/iu
+
+export function wantsSummary(text) {
+  const input = fold(text)
+  return input === '/status' || input === '/概览' ||
+    (input.length < 120 && (BROAD.test(input) || /各项目/u.test(input)) &&
+      /进展|进度|状态|概览|到哪|怎么样|汇总|总结|status|progress|summary|summari[sz]e|overview/u.test(input) && SUMMARY.test(input))
+}
+
+// Latin tokens must not match inside another identifier ("api" vs "rapid").
+// Treat hyphens as separators only for whole names, e.g. "locale-pinch".
+function mentions(text, value) {
+  const name = fold(value)
+  if (!name || name.length < 2 && !text.includes('@' + name)) return false
+  let at = text.indexOf(name)
+  const latin = c => Boolean(c && /[a-z0-9_]/u.test(c))
+  while (at >= 0) {
+    if (!(latin(name[0]) && latin(text[at - 1])) &&
+        !(latin(name.at(-1)) && latin(text[at + name.length]))) return true
+    at = text.indexOf(name, at + 1)
+  }
+  return false
+}
+
+export function projectMatches(text, projects) {
+  const input = fold(text)
+  return projects.filter(project => [project.title, basename(project.path), ...project.aliases]
+    .some(name => mentions(input, name)))
+}
+
+function activeSession(project, recent) {
+  const previous = recent.find(t => t.project === project.id)
+  const existing = project.sessions.find(s => s.id === previous?.session)
+  if (existing) return existing
+  const populated = project.sessions.filter(s => !s.blank || s.running || s.title)
+  if (populated.length === 1) return populated[0]
+  if (populated.length === 0) return project.sessions[0] ?? null
+  return undefined
+}
+
+function choose(project, session, reason) {
+  return { kind: 'route', reason, target: { project: project.id, session: session?.id ?? null } }
+}
+
+function clarify(reason, projects = [], suggested) {
+  return { kind: 'choose', reason, candidates: projects.map(p => p.id), suggested }
+}
+
+// Split only explicit, independent project-prefixed lines. Preserve the
+// original wording. Mixed clauses or uncertain destinations stay unsent.
+export async function splitPlan(text, projects, recent) {
+  const lines = text.trim().split(/\r?\n|[;；]/u).map(s => s.trim()).filter(Boolean)
+  if (lines.length < 2 || lines.length > 6 || text.includes('\x60\x60\x60')) return
+  const planned = []
+  const seen = new Set()
+  for (const line of lines) {
+    const matches = projectMatches(line, projects)
+    if (matches.length !== 1 || NEGATION.test(line) || BROAD.test(line)) return
+    const p = matches[0]
+    if (seen.has(p.id)) return
+    const prefix = fold(line).replace(/^(?:[-*]\s+|\d+[.)、]\s*)?(?:请)?@?/u, '')
+    const begins = [p.title, basename(p.path), ...p.aliases].some(name =>
+      prefix.startsWith(fold(name)) && /^[\s:，,、-]+\S/u.test(prefix.slice(fold(name).length)))
+    if (!begins) return
+    const choice = await route({ text: line, projects, recent, mode: 'local' })
+    if (choice.kind !== 'route' || choice.target.project !== p.id) return
+    const selected = resolveTarget(projects, choice.target)
+    if (!selected) return
+    seen.add(p.id)
+    planned.push({ text: line, selected })
+  }
+  return planned
+}
+
+function namedSessions(text, projects) {
+  const input = fold(text)
+  return projects.flatMap(p => p.sessions
+    .filter(s => s.title.length >= 3 && !/^(?:新会话|新对话|untitled|new (?:session|chat))$/iu.test(s.title)
+      && mentions(input, s.title))
+    .map(s => ({ project: p, session: s })))
+}
+
+// Reduce long lists before calling the model. No paths, permanent identifiers,
+// messages from other projects or assistant replies enter this payload.
+export function modelInput(text, projects, recent) {
+  const targets = new Map()
+  const candidates = []
+  const tokens = [...new Set(fold(text.slice(0, 2400)).match(/[a-z0-9_-]{3,}|[\p{Script=Han}]{2}/gu) ?? [])].slice(0, 70)
+  const score = value => tokens.reduce((sum, token) => sum + (value.includes(token) ? 1 : 0), 0)
+  const ranked = projects.map(p => {
+    const words = fold([p.title, ...p.aliases, ...p.sessions.slice(0, 25).map(s => s.title)].join(' '))
+    return { p, rank: score(words) + (p.id === recent[0]?.project ? 0.5 : 0) }
+  }).sort((a, b) => b.rank - a.rank)
+  let size = 0
+  for (const { p } of ranked.slice(0, 64)) {
+    const project = 'p' + candidates.length
+    const preferred = activeSession(p, recent)
+    const threads = p.sessions.map(s => ({
+      s, rank: score(fold(s.title)) + (s === preferred ? 0.5 : 0),
+    })).sort((a, b) => b.rank - a.rank).slice(0, 8)
+    const row = {
+      project, name: compact(p.title, 72), aliases: p.aliases.slice(0, 6).map(a => compact(a, 40)),
+      threads: threads.map(({ s }, i) => ({
+        key: project + 's' + i, title: compact(s.title, 88),
+        ...(s.id === recent[0]?.session ? { last: true } : {}),
+      })),
+    }
+    size += JSON.stringify(row).length
+    if (size > 16_000) break
+    candidates.push(row)
+    // A project key resumes its unambiguous default, or creates a thread only
+    // for an empty project. A project with no unique default needs a thread key.
+    targets.set(project, { project: p, session: preferred })
+    threads.forEach(({ s }, i) => targets.set(project + 's' + i, { project: p, session: s }))
+  }
+  return {
+    data: { request: text.slice(0, 2400), candidates },
+    targets,
+    incomplete: candidates.length < projects.length || text.length > 2400,
+  }
+}
+
+export function parseDecision(raw) {
+  if (typeof raw !== 'string' || raw.length > 1000) return
+  const value = raw.trim().replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/iu, '$1')
+  try {
+    const result = JSON.parse(value)
+    if (!result || Object.keys(result).sort().join(',') !== 'confidence,key') return
+    if (typeof result.key !== 'string' || !/^(?:ask|p\d{1,2}(?:s\d)?)$/.test(result.key)) return
+    if (!Number.isFinite(result.confidence) || result.confidence < 0 || result.confidence > 1) return
+    return result
+  } catch { return }
+}
+
+export async function route({ text, projects, recent = [], pin, mode = 'auto', classify, signal, blocked = false, unclearContext = false }) {
+  const eligible = recent.filter(t => t.session && resolveTarget(projects, t))
+  const matches = projectMatches(text, projects)
+  const newThread = NEW_THREAD.test(text)
+  const last = eligible[0]
+  const current = last && resolveTarget(projects, last)
+  if (!projects.length) return clarify('empty')
+  if (matches.length > 1 || BROAD.test(text)) return clarify('multiple', matches)
+  if (blocked || (matches.length && NEGATION.test(text))) return clarify('conflict', matches)
+  if (!matches.length && /^\s*@\S+/u.test(text)) return clarify('uncertain')
+  if (pin) {
+    const fixed = resolveTarget(projects, pin)
+    const threadConflict = namedSessions(text, projects).some(hit => hit.session.id !== pin.session)
+    if (!fixed || (matches.length && matches[0] !== fixed.project) || newThread || threadConflict) {
+      return clarify('pinConflict', matches)
+    }
+    return choose(fixed.project, fixed.session, 'pinned')
+  }
+
+  const decide = (p, s, reason) => {
+    const choice = choose(p, newThread ? null : s, newThread ? 'new' : reason)
+    return mode === 'confirm' ? clarify('review', [p], choice.target) : choice
+  }
+  const scoped = matches.length ? matches : projects
+  const exact = namedSessions(text, scoped)
+  if (exact.length > 1) return clarify('duplicate', scoped)
+  if (exact.length && !newThread) return decide(exact[0].project, exact[0].session, 'title')
+  if (matches.length) {
+    const project = matches[0]
+    const session = activeSession(project, eligible)
+    const many = project.sessions.filter(s => !s.blank || s.running || s.title).length > 1
+    if (newThread || session !== undefined && (!many || FOLLOW.test(text.trim()) || mode === 'local')) {
+      return decide(project, session, 'name')
+    }
+  } else if (PREVIOUS.test(text)) {
+    const previous = eligible.find(t => t.project !== last?.project)
+    const selected = resolveTarget(projects, previous)
+    return selected ? decide(selected.project, selected.session, 'previous') : clarify('uncertain')
+  } else if (FOLLOW.test(text.trim()) || newThread) {
+    if (unclearContext && projects.length > 1) return clarify('uncertain')
+    if (current && recent[0]?.session === last.session) return decide(current.project, current.session, 'follow')
+    if (newThread && projects.length === 1) return decide(projects[0], null, 'new')
+    if (recent.length || projects.length > 1) return clarify('uncertain')
+  }
+  if (projects.length === 1 && !matches.length) {
+    const session = activeSession(projects[0], eligible)
+    if (session !== undefined && (mode === 'local' || projects[0].sessions.length <= 1)) {
+      return decide(projects[0], session, 'only')
+    }
+  }
+
+  if (!classify || mode === 'local') return clarify('uncertain', scoped)
+  const { data, targets, incomplete } = modelInput(text, scoped, eligible)
+  try {
+    signal?.throwIfAborted()
+    const answer = parseDecision(await classify(data, signal))
+    signal?.throwIfAborted()
+    const target = targets.get(answer?.key)
+    if (!target || target.session === undefined) return clarify('uncertain', target ? [target.project] : scoped)
+    const result = choose(target.project, target.session, 'model')
+    const needsReview = mode === 'confirm' || REVIEW_ACTION.test(text) || META_INSTRUCTION.test(JSON.stringify(data))
+    if (answer.confidence < 0.86 || incomplete || needsReview) {
+      return clarify(needsReview ? 'review' : 'uncertain', [target.project], result.target)
+    }
+    return result
+  } catch {
+    signal?.throwIfAborted()
+    return clarify('modelUnavailable', scoped)
+  }
+}
