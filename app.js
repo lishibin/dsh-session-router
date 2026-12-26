@@ -2,13 +2,15 @@ import { Playground, projects, samples, sessionName, messageText, replyText } fr
 import { strings, reasons, explanations } from './strings.js'
 import release from './release.js'
 import { feedbackPanel } from './feedback.js'
+import { scenarios, choices as trialChoices, caption, compare } from './trial.js'
 
 const $ = id => document.getElementById(id)
-const query = new URLSearchParams(location.search).get('lang')
+const params = new URLSearchParams(location.search)
+const query = params.get('lang')
 let lang = query === 'en' ? 1 : query === 'zh' || navigator.language?.startsWith('zh') ? 0 : 1
 const t = key => strings[key][lang]
 let state = await new Playground().start(lang)
-if (new URLSearchParams(location.search).get('demo') === 'continue') {
+if (params.get('demo') === 'continue') {
   await state.send(samples.resume[lang], lang, true)
 }
 let selected = state.rows.at(-1)
@@ -112,6 +114,79 @@ function copyBox(content) {
   return el('div', 'code-area', el('div', 'code-line', code, copy), status)
 }
 
+function openTrial() {
+  const picks = []
+  const head = $('dialog-title')
+  function show(title, ...children) {
+    dialog(title, el('div', 'trial', ...children))
+    head.tabIndex = -1
+    head.focus({ preventScroll: true })
+  }
+
+  function question() {
+    const i = picks.length
+    const scenario = scenarios[i]
+    const progress = el('div', 'trial-progress', ...scenarios.map((_, j) => el('span', j <= i ? 'on' : '')))
+    progress.setAttribute('aria-hidden', 'true')
+    const history = el('div', 'trial-history', ...projects.map((p, j) =>
+      el('div', '', badge(p.id), el('div', '', el('strong', '', p.title),
+        el('p', '', replyText({ reply: j ? 'translate' : 'intro' }, lang))))))
+    const prompt = el('p', 'bubble', scenario.prompt[lang])
+    const options = el('div', 'trial-options')
+    for (const [key, label] of Object.entries(trialChoices)) {
+      const choice = button(label[lang], async () => {
+        if (i !== picks.length) return
+        picks.push(key)
+        if (picks.length < scenarios.length) return question()
+        try {
+          const data = await compare(picks, lang)
+          if (sheet.open && options.isConnected) results(data)
+        } catch {
+          picks.pop()
+          show(t('trial'), el('p', '', t('error')), button(t('again'), question, 'primary'))
+        }
+      }, 'trial-option', { video: 'clapperboard', locale: 'languages', ask: 'circle-help', both: 'split' }[key])
+      choice.dataset.pick = key
+      options.append(choice)
+    }
+    const previous = i && button(t('prior'), () => { picks.pop(); question() }, 'back', 'chevron-left')
+    const language = button(lang ? '中文' : 'EN', () => { switchLanguage(); question() }, 'trial-language')
+    language.lang = lang ? 'zh-Hans' : 'en'
+    show(t('trial') + ' · ' + (i + 1) + ' / ' + scenarios.length,
+      progress, el('p', 'trial-context', t(scenario.joint ? 'together' : i ? 'sameStart' : 'separate')),
+      history, prompt, el('strong', 'trial-question', t('expect')), options,
+      el('div', 'trial-footer', previous || el('span', 'small', t('privateTrial')), language))
+  }
+
+  function results(data) {
+    const rows = scenarios.map((scenario, i) => {
+      const actual = data.actual[i]
+      const different = picks[i] !== actual
+      const why = { both: 'whyBoth', locale: 'whyLatest', ask: 'whyAsk' }[actual]
+      return el('section', 'trial-result' + (different ? ' different' : ''),
+        el('strong', '', (i + 1) + '. ' + caption(scenario, lang)),
+        different && el('span', 'trial-flag', t('different')),
+        el('p', 'small', t('you') + ' · ' + trialChoices[picks[i]][lang]),
+        el('p', '', 'One Chat · ', el('strong', '', trialChoices[actual][lang])),
+        why && el('p', 'small', t(why)))
+    })
+    show(t('results'), el('p', 'small', t('why')), ...rows,
+      el('div', 'trial-actions',
+        button(t('reviewDraft'), () => draft(data), 'primary trial-review'),
+        link(t('seePreview'), '?lang=' + (lang ? 'en' : 'zh') + '&demo=continue'),
+        button(t('again'), openTrial, 'trial-again')))
+  }
+
+  function draft(data) {
+    const github = link(t('githubDraft'), data.url)
+    github.referrerPolicy = 'no-referrer'
+    const thread = link(t('thread'), 'https://github.com/deepseek-ai/deepseek-harness/discussions/16626')
+    show(t('draftTitle'), el('p', '', t('draftNote')), copyBox(data.text), el('p', 'small', t('draftCopy')),
+      el('div', 'trial-actions', button(t('backResults'), () => results(data), 'back', 'chevron-left'), github, thread))
+  }
+  question()
+}
+
 function install() {
   dialog(t('installTitle'),
     el('p', '', t('environment')),
@@ -125,7 +200,8 @@ function install() {
     el('p', 'small', t('safety')),
     el('div', 'links', link(t('readme'), release.repo + (lang ? '/blob/main/README.en.md' : '#readme')),
       link(t('release'), release.repo + '/releases/tag/v' + release.version),
-      link(t('issue'), release.repo + '/issues/new/choose')))
+      link(t('issue'), release.repo + '/issues/new/choose')),
+    button(t('hint'), openTrial, 'text-link', 'route'))
 }
 
 function projectHistory(id) {
@@ -349,7 +425,7 @@ function paint() {
   document.documentElement.lang = lang ? 'en' : 'zh-Hans'
   document.title = t('title')
   $('headline').textContent = t('headline')
-  $('hint').textContent = t('hint')
+  $('hint').replaceChildren(t('hint'), icon('chevron-right', 16))
   $('language').textContent = lang ? '中文' : 'EN'
   $('language').lang = lang ? 'zh-Hans' : 'en'
   label($('language'), lang ? '切换到中文' : 'Switch to English')
@@ -380,13 +456,15 @@ input.onkeydown = event => {
 }
 $('mode').onclick = () => { state.confirm = !state.confirm; syncInput() }
 $('status').onclick = () => send('/status')
-$('language').onclick = () => {
+function switchLanguage() {
   lang = 1 - lang
   const url = new URL(location.href)
   url.searchParams.set('lang', lang ? 'en' : 'zh')
   history.replaceState(null, '', url)
   paint()
 }
+$('language').onclick = switchLanguage
+$('hint').onclick = openTrial
 $('install').onclick = install
 $('reset').onclick = () => dialog(t('resetAsk'), el('p', '', t('resetInfo')),
   el('div', 'actions', button(t('cancel'), () => sheet.close()), button(t('reset'), async () => {
@@ -404,3 +482,11 @@ sheet.onclick = event => {
   if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) sheet.close()
 }
 paint()
+if (params.get('demo') === 'trial') {
+  openTrial()
+  sheet.addEventListener('close', () => {
+    const url = new URL(location.href)
+    url.searchParams.delete('demo')
+    history.replaceState(null, '', url)
+  }, { once: true })
+}
