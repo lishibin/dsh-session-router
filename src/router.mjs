@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { Previews } from './preview.mjs'
 import { isAbsolute } from 'node:path'
-import { available, catalog, fold, labelTarget, pool, resolveTarget } from './catalog.mjs'
+import { available, catalog, compact, fold, labelTarget, pool, resolveTarget } from './catalog.mjs'
 import { createClassifier, deadline } from './classifier.mjs'
 import { latestReply, observe, stopOwned, withCut } from './receipts.mjs'
-import { projectMatches, route, splitPlan, wantsSummary } from './routing.mjs'
+import { adjacentTasks, projectMatches, route, splitPlan, wantsSummary } from './routing.mjs'
 import { defaults, observing, parseCommand, RouterError, terminal, turnSchema } from './schema.mjs'
 
 const PAGE = 40
@@ -28,9 +28,36 @@ function newest(table) {
   return Array.from(table.entries(), pair => pair[1]).sort((a, b) => b.created - a.created)
 }
 
-function visible(turn, live, previews) {
+function resumable(row) {
+  return row?.target?.session && ['done', 'queued', 'running', 'waiting'].includes(row.status)
+}
+
+function previousTasks(turns, [latest, earlier]) {
+  if (latest?.group) {
+    const parent = turns.get(latest.group)
+    if (parent?.status !== 'done' || parent.reason !== 'split') return
+    return parent.parts?.map(part => {
+      const child = turns.get(part.id)
+      const source = turns.get(part.source ?? part.id)
+      if (!resumable(child) || child.group !== parent.id || !resumable(source) ||
+          child.target.project !== source.target.project || child.target.session !== source.target.session) return
+      return { source: source.id, target: child.target }
+    })
+  }
+  if (resumable(latest) && resumable(earlier)) {
+    return adjacentTasks(latest, earlier)?.map(r => ({ source: r.id, target: r.target }))
+  }
+}
+
+function visible(turn, live, previews, turns) {
   const { rpcId, floor, ...out } = turn
-  if (turn.parts) out.parts = turn.parts.map(({ text, target }) => ({ text, target }))
+  if (turn.parts) out.parts = turn.parts.map(({ text, target, source }) => {
+    // Resolve the preview on read. Never persist a second copy of the prior
+    // task in a continuation or include it in the child prompt.
+    if (!source || turn.status !== 'choose') return { text, target }
+    const prior = compact(turns.get(source)?.text, 161)
+    return { text, target, prior: prior.length > 160 ? prior.slice(0, 160) + '…' : prior }
+  })
   if (live?.hit && observing.has(turn.status)) {
     out.preview = live.hit.reply.slice(-4000)
     out.step = live.hit.step
@@ -131,6 +158,15 @@ export class SessionRouter {
     for (const row of rows) await this.forgotten.put(row.id, this.now())
     await this.turns.deleteMany(rows.map(row => row.id))
     for (const row of rows) this.progress.delete(row.id)
+    // Drop dependent previews so a cleared task cannot reappear or be resumed.
+    if (rows.length) {
+      const removed = new Set(rows.map(r => r.id))
+      for (const row of newest(this.turns)) {
+        if (row.status === 'choose' && row.parts?.some(p => removed.has(p.source))) {
+          await this.save({ ...row, status: 'cancelled', reason: 'stale', parts: undefined })
+        }
+      }
+    }
     if (this.forgotten.size > MAX_FORGOTTEN) {
       const stale = [...this.forgotten.entries()].sort((a, b) => b[1] - a[1]).slice(MAX_FORGOTTEN)
       await this.forgotten.deleteMany(stale.map(([id]) => id))
@@ -210,7 +246,7 @@ export class SessionRouter {
     const updates = page.filter(t => observing.has(t.status) || previous.get(t.id) !== t.updated)
     return {
       ...(stamp === catalogVersion ? {} : { projects }), catalogVersion: stamp, preferences: this.settings,
-      turns: updates.reverse().map(t => visible(t, this.progress.get(t.id), this.previews)),
+      turns: updates.reverse().map(t => visible(t, this.progress.get(t.id), this.previews, this.turns)),
       ...(known ? { removed: [...previous.keys()].filter(id => !this.turns.get(id)) } : {}),
       hasMore: filtered.length > PAGE,
       before: filtered[PAGE - 1]?.created,
@@ -231,7 +267,16 @@ export class SessionRouter {
       const targets = available(projects, this.settings)
       const missing = plan.parts.filter(p => !this.turns.get(p.id) && this.forgotten.get(p.id) === undefined)
       if (missing.some(p => !resolveTarget(targets, p.target))) throw new RouterError('stale')
-      const active = newest(this.turns).filter(t => !terminal.has(t.status))
+      const rows = newest(this.turns)
+      for (const part of missing) {
+        if (!part.source) continue
+        const source = this.turns.get(part.source)
+        const changed = rows.some(t => (t.accepted ?? t.created) > plan.accepted &&
+          t.target?.session === part.target.session && t.group !== plan.id)
+        if (this.settings.pin || changed || !resumable(source) || source.target.session !== part.target.session ||
+            source.target.project !== part.target.project) throw new RouterError('stale')
+      }
+      const active = rows.filter(t => !terminal.has(t.status))
       if (active.length + missing.length > MAX_PENDING ||
           active.filter(t => t.status !== 'choose').length + missing.length > MAX_ACTIVE) {
         throw new RouterError('busy', 429)
@@ -318,24 +363,27 @@ export class SessionRouter {
       return update({ status: 'done', reason: 'summary', summary })
     }
     const context = newest(this.turns)
-      .filter(t => t.id !== row.id && t.status !== 'routing' && t.status !== 'cancelled')
+      .filter(t => (t.accepted ?? t.created) < row.accepted && t.status !== 'routing' && t.status !== 'cancelled')
       .sort((a, b) => (b.accepted ?? b.created) - (a.accepted ?? a.created))
     const recent = context.filter(t => t.target?.session && !['failed', 'unknown'].includes(t.status))
       .map(t => t.target)
     const previous = context[0]
-    const unclearContext = Boolean(previous && (previous.group || previous.summary ||
+    const unclearContext = Boolean(previous && (previous.group || previous.summary || previous.parts ||
       ['choose', 'failed', 'unknown'].includes(previous.status)))
     const disabled = all.filter(p => p.unavailable || preferences.excluded.includes(p.id))
       .map(p => ({ ...p, aliases: preferences.aliases.find(a => a.project === p.id)?.values ?? [] }))
+    const blocked = projectMatches(row.text, disabled).length > 0
     const choice = direct ? { kind: 'route', reason: 'manual', target: direct } : await route({
       text: row.text, projects, recent, pin: preferences.pin, mode: preferences.mode, unclearContext,
-      classify: this.classify, signal, blocked: projectMatches(row.text, disabled).length > 0,
+      classify: this.classify, signal, blocked, tasks: previousTasks(this.turns, context),
     })
     check()
     if (choice.kind === 'choose') {
-      const split = choice.reason === 'multiple' && !projectMatches(row.text, disabled).length
-        ? await splitPlan(row.text, projects, recent) : undefined
-      const parts = split?.map(p => ({ id: randomUUID(), text: p.text, target: labelTarget(p.selected) }))
+      const split = choice.parts ?? (choice.reason === 'multiple' && !blocked
+        ? await splitPlan(row.text, projects, recent) : undefined)
+      const parts = split?.map(p => ({
+        id: randomUUID(), text: p.text, target: labelTarget(p.selected), source: p.source,
+      }))
       return update({ status: 'choose', reason: choice.reason, candidates: choice.candidates, suggested: choice.suggested, parts })
     }
     const resolve = async target => {

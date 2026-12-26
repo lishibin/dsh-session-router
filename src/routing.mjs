@@ -5,13 +5,17 @@ import { compact, fold, resolveTarget } from './catalog.mjs'
 // start with the same characters but carry no thread continuity.
 const ACK = /^(?:嗯+|对(?:的)?|行|可以|好(?:的|了)?|明白)(?=$|[\s,。.!?、]|吧|啊|呀|就按|继续|接着|下一步)/u
 const FOLLOW = /^(?:就这样|再试|继续|接着|刚才|基于刚才|这个|那个|它|那就|然后呢|下一步|再来|照做|按你说的|改成|换成|上面|按上面|上次|接上次|按刚才|换个说法|(?:能否|能|可以)?再(?:短|长|精简|简短|详细|具体|简洁)(?:一?点|些)|再给(?:我)?(?:几|一|两|二|三|\d+)个(?:版本|例子|方案)|(?:please )?(?:go ahead|yes|ok(?:ay)?|continue|do it|try again|what about (?:it|that)|keep going|next step|that one|what['’]s next|give me another (?:version|example|option)|(?:can you |could you )?make (?:it|that) (?:shorter|longer|clearer|more (?:concise|specific|detailed)))\b)/iu
-const follows = input => ACK.test(input) || FOLLOW.test(input)
+// Only a complete, task-neutral continuation can propose more than one
+// destination. A suffix such as “，把字幕改大” stays a single follow-up.
+const CONTINUE = /^(?:(?:(?:好(?:的)?|行|可以|嗯|请)[,、 ]*)?(?:继续|接着)(?:做|推进|进行)?(?:下(?:一)?(?:步|阶段)(?:的)?(?:工作|任务)?)?(?:吧)?|(?:please )?(?:continue|keep going|go ahead|proceed)(?: (?:with|to) (?:the )?next (?:step|stage|phase))?)[.!。]*$/iu
+const continues = input => input.length <= 96 && CONTINUE.test(input)
+const follows = input => ACK.test(input) || FOLLOW.test(input) || continues(input)
 const PREVIOUS = /(?:上(?:一)?个|前(?:一)?个|刚刚另一个)项目|\bprevious project\b|\b(?:back to|return to|resume) (?:the )?last project\b/iu
 const OTHER = /(?:另一个|其他|其它|别的)项目|\b(?:another|a different|other) project\b/iu
 const COMPARE = /对比|比较|一起|同时|当前项目|这个项目|\b(?:compare|with|together|both|current project|this one)\b/iu
 const NEW_THREAD = /(?:新建|另开|新开|重新开|开一个新)(?:一个|个)?(?:会话|对话|话题)|\b(?:start|open|create) (?:a )?new (?:thread|conversation|session|chat)\b/iu
 const BROAD = /(?:所有|全部|各个|每个|多个|两个|几个|这俩|两边的|[2-9]个).{0,4}(?:项目|工作区|仓库)|\b(?:all|each|every|both|two|several|across) (?:the |my )?(?:projects?|repos?(?:itories)?|workspaces?)\b/iu
-const NEGATION = /(?:不是|不要|别用|别在|别去|别回|别切|别开|别新|排除|不在|除了|不用|别再|而非|无需|并非|不要再)|\b(?:not|except|excluding|ignore|instead of|don['’]t|never)\b/iu
+const NEGATION = /(?:不是|不要|别用|别在|别去|别回|别切|别开|别新|排除|不在|除了|不用|别再|而非|无需|并非|不要再)|\b(?:not|except|excluding|ignore|instead of|don['’]t)\b|(?:^|\s)never(?=\s|$)/iu
 const SUMMARY = /^(?:(?:请|帮我|麻烦|我想|给我|看看|一下|现在|目前|最近|今天|的|汇总|总结|列出|查看|显示|整理|报告|各个|各|所有|全部|每个|项目|工作区|仓库|进展|进度|状态|概览|怎么样|如何|到哪了|进行得|有什么|有哪些|了|都|到哪一步|[？?，。！!\s])+|(?:please )?(?:summari[sz]e|show|list|report|check|give me|what is|what's)?\s*(?:the |my )?(?:status|summary|progress|overview)?\s*(?:of |for |across )?(?:all|each|every) (?:my )?(?:projects?|workspaces?|repos?)(?:'?(?:s)? (?:status|progress|overview|summary))?[.?! ]*)$/iu
 
 // A model guess alone shouldn't choose the destination of an irreversible
@@ -76,6 +80,30 @@ function choose(project, session, reason) {
 
 function clarify(reason, projects = [], suggested) {
   return { kind: 'choose', reason, candidates: projects.map(p => p.id), suggested }
+}
+
+// The caller supplies the latest confirmed group, or two adjacent individual
+// requests in chronological order. Never reach past a summary or a failed
+// turn to invent a pair. A missing member invalidates the whole suggestion.
+function resumeChoice(text, projects, tasks) {
+  if (!tasks || tasks.length < 2 || tasks.length > 6) return
+  const parts = []
+  const seen = new Set()
+  for (const task of tasks) {
+    const selected = resolveTarget(projects, task?.target)
+    if (!selected?.session || seen.has(selected.project.id)) return clarify('uncertain')
+    seen.add(selected.project.id)
+    parts.push({ text, selected, source: task.source })
+  }
+  return { kind: 'choose', reason: 'resume', parts }
+}
+
+// A pair of explicit requests counts as two tasks. A reply to the last task
+// or a switch back to an earlier project establishes a single focus instead.
+export function adjacentTasks(newer, older) {
+  const direct = row => row && !row.group && row.target?.session &&
+    ['name', 'title', 'model'].includes(row.reason)
+  if (direct(newer) && direct(older) && newer.target.project !== older.target.project) return [older, newer]
 }
 
 // Split only explicit, independent project-prefixed lines. Preserve the
@@ -166,7 +194,8 @@ export function parseDecision(raw) {
   } catch { return }
 }
 
-export async function route({ text, projects, recent = [], pin, mode = 'auto', classify, signal, blocked = false, unclearContext = false }) {
+export async function route({ text, projects, recent = [], pin, mode = 'auto', classify, signal,
+  blocked = false, unclearContext = false, tasks }) {
   const eligible = recent.filter(t => t.session && resolveTarget(projects, t))
   const matches = projectMatches(text, projects)
   const input = fold(text)
@@ -190,6 +219,11 @@ export async function route({ text, projects, recent = [], pin, mode = 'auto', c
       return clarify('pinConflict', matches)
     }
     return choose(fixed.project, fixed.session, 'pinned')
+  }
+
+  if (!matches.length && !exact.length && continues(input)) {
+    const resume = resumeChoice(text, projects, tasks)
+    if (resume) return resume
   }
 
   const decide = (p, s, reason) => {

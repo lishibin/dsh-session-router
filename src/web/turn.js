@@ -43,17 +43,22 @@ function summary(row, app) {
   return list
 }
 
+const resuming = row => row.parts?.some(part => part.prior !== undefined)
+
 function chooser(row, app) {
   if (row.parts) {
-    const box = el('div', 'clarify', el('p', '', t(row.approved ? 'partial' : 'inspect')))
+    const resume = resuming(row)
+    const hint = resume ? 'resumeHint' : 'inspect'
+    const box = el('div', 'clarify', el('p', '', t(row.approved ? 'partial' : hint)))
     const preview = el('div', 'summary')
-    for (const { text, target } of row.parts) {
+    for (const { text, target, prior } of row.parts) {
       const thread = target.sessionTitle || (target.session ? t('untitled') : t('new'))
       preview.append(el('section', '', el('div', 'line', icon('folder'),
-        el('strong', '', target.projectTitle), el('small', '', thread)), el('p', 'plain', text)))
+        el('strong', '', target.projectTitle), el('small', '', thread)), el('p', 'plain', prior ?? text)))
     }
-    const controls = el('div', 'choices', button('separate', 'check', () => app.run({ action: 'split', id: row.id }), 'primary'))
-    if (!row.approved) controls.append(button('single', null, () => app.dialogs.picker(row)))
+    const controls = el('div', 'choices', button(resume ? 'resumeAll' : 'separate', 'check',
+      () => app.run({ action: 'split', id: row.id }), 'primary'))
+    if (!row.approved) controls.append(button(resume ? 'resumeOne' : 'single', null, () => app.dialogs.picker(row)))
     controls.append(button('cancel', null, () => app.run({ action: 'stop', id: row.id }), 'muted'))
     box.append(preview, controls)
     return box
@@ -100,7 +105,9 @@ export function render(row, app, pending) {
     if (row.target.sessionTitle) head.append(el('span', 'subject', row.target.sessionTitle))
     head.append(el('small', 'reason', t('reason_' + row.reason)))
   } else if (row.summary) head.append(icon('summary'), el('strong', '', t('snapshot')))
-  else if (row.status === 'choose') head.append(icon('route'), el('strong', '', t(row.parts ? 'plan' : 'ask')))
+  else if (row.status === 'choose') {
+    head.append(icon('route'), el('strong', '', t(resuming(row) ? 'resume' : row.parts ? 'plan' : 'ask')))
+  }
   const result = el('div', 'result', head)
   if (row.local) {
     if (row.status === 'unsent') {

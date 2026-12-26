@@ -28,9 +28,34 @@ test('splitting is opt-in and keeps the exact excerpt in each history', async ()
   assert.equal(demo.resolve(row.id, 'split'), false)
   assert.deepEqual(demo.history().slice(2).map(p => p.text), ['FrameTwice: Check captions', 'Locale Pinch: Review JSON'])
   const follow = await demo.send('继续', 0)
-  assert.equal(follow.reason, 'uncertain')
+  assert.equal(follow.reason, 'resume')
+  assert.deepEqual(follow.pending.plan.map(p => p.source[0]), ['FrameTwice: Check captions', 'Locale Pinch: Review JSON'])
   assert.equal(demo.resolve(follow.id, 'cancel'), true)
-  assert.equal((await demo.send('继续', 0)).reason, 'uncertain')
+  assert.equal(demo.history().length, 4)
+  const next = await demo.send('继续', 0)
+  assert.equal(next.reason, 'resume')
+  assert.equal(demo.resolve(next.id, 'split'), true)
+  assert.deepEqual(demo.history().slice(4).map(p => p.text), ['继续', '继续'])
+})
+
+test('paired demo tasks keep their own language and require one explicit confirmation', async () => {
+  for (const lang of [0, 1]) {
+    const demo = await new Playground().start(lang)
+    demo.confirm = true
+    const plan = await demo.send(samples.resume[lang], lang, true)
+    assert.equal(plan.reason, 'resume')
+    assert.deepEqual(plan.pending.plan.map(p => p.source), [samples.intro, samples.translate])
+    assert.equal(demo.history().length, 2)
+    assert.ok(demo.resolve(plan.id, 'split'))
+    assert.equal(demo.resolve(plan.id, 'split'), false)
+    assert.equal(plan.reason, 'resumed')
+    assert.deepEqual(demo.history().slice(2).map(p => p.target.session), ['opening', 'japanese'])
+    const next = await demo.send('继续', 0)
+    assert.deepEqual(next.pending.plan.map(p => p.source), [samples.intro, samples.translate])
+    demo.confirm = false
+    assert.equal(demo.resolve(next.id, 'pick', next.pending.plan[0].target), true)
+    assert.equal((await demo.send('继续', 0)).parts[0].target.session, 'opening')
+  }
 })
 
 test('manual and cancelled decisions cannot post to an unrelated thread', async () => {

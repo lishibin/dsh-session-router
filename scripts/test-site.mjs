@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { serve } from './site.mjs'
+import index from '../site/index.json' with { type: 'json' }
 
 const capture = process.argv.includes('--screens')
 const destination = '.lab/demo-screens'
@@ -146,6 +147,8 @@ try {
     assert.doesNotMatch(firstProject, /Locale Pinch/u)
     await page.keyboard.press('Escape')
     await send('continue')
+    assert.equal(await page.locator('.resume .part').count(), 2)
+    assert.match(await read('.resume'), /给视频写结束语|Write a closing line/u)
     await click('.cancel')
     await click('#mode')
     assert.equal(await page.getAttribute('#mode', 'aria-pressed'), 'true')
@@ -167,7 +170,7 @@ try {
     assert.deepEqual(traffic.slice(localOnly), [], 'typing and routing must make no requests')
     await click('#install')
     await layout()
-    const expected = ['dsh plugin --profile web add github:lishibin/dsh-session-router#v0.1.0',
+    const expected = ['dsh plugin --profile web add github:lishibin/dsh-session-router#v' + index.plugins[0].versions[0].version,
       'https://lishibin.github.io/dsh-session-router/index.json']
     for (const [i, value] of expected.entries()) {
       assert.equal(await page.locator('.code-line code').nth(i).textContent(), value)
@@ -190,6 +193,28 @@ try {
     assert.equal(await page.locator('#log .turn').count(), 2)
     assert.equal(await page.inputValue('#text'), '')
     assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0)
+    const beforeNext = traffic.length
+    await click('[data-example=resume]')
+    const preview = page.locator('#turn-3 .resume')
+    assert.equal(await preview.locator('.part').count(), 2)
+    assert.equal(await page.locator('#turn-3 .answer').count(), 0)
+    await layout()
+    await shot('resume-' + width)
+    await click('#language')
+    assert.match(await preview.innerText(), /FrameTwice/u)
+    assert.match(await preview.innerText(), /Locale Pinch/u)
+    await click('.resume .approve')
+    assert.equal(await page.locator('#turn-3 .answer').count(), 2)
+    await send('继续下一步工作')
+    await click('.resume summary')
+    await click('.resume .pick')
+    assert.equal(await page.locator('#turn-4 .answer').count(), 1)
+    assert.deepEqual(traffic.slice(beforeNext), [])
+    await page.goto(server.url + '?demo=continue&lang=' + (phone ? 'en' : 'zh'))
+    await page.waitForSelector('#turn-3 .resume')
+    await layout()
+    await click('.resume .cancel')
+    assert.equal(await page.locator('#turn-3 .answer').count(), 0)
     await close()
     console.log('Follow-up, split, review, clipboard, reset and privacy checks passed · ' + loc)
   }

@@ -7,6 +7,9 @@ const query = new URLSearchParams(location.search).get('lang')
 let lang = query === 'en' ? 1 : query === 'zh' || navigator.language?.startsWith('zh') ? 0 : 1
 const t = key => strings[key][lang]
 let state = await new Playground().start(lang)
+if (new URLSearchParams(location.search).get('demo') === 'continue') {
+  await state.send(samples.resume[lang], lang, true)
+}
 let selected = state.rows.at(-1)
 let busy = false
 let timer
@@ -214,14 +217,19 @@ function resolvePending(row, action, target) {
 
 function choices(row) {
   const { suggested, plan } = row.pending
-  const panel = el('div', 'choice', el('strong', '', t(plan ? 'splitTitle' : suggested ? 'review' : 'choice')),
-    el('p', 'small', t(plan ? 'splitHint' : 'confirm')))
+  const resume = row.reason === 'resume'
+  const title = plan ? (resume ? 'resumeTitle' : 'splitTitle') : (suggested ? 'review' : 'choice')
+  const panel = el('div', 'choice' + (resume ? ' resume' : ''), el('strong', '', t(title)),
+    el('p', 'small', t(resume ? 'resumeHint' : plan ? 'splitHint' : 'confirm')))
   if (plan) {
-    plan.forEach(({ target, text }, i) => {
-      const value = row.example && row.sample === 'split' ? samples.split[lang].split('\n')[i] : text
+    plan.forEach(({ target, text, source }, i) => {
+      const excerpt = row.example && row.sample === 'split' ? samples.split[lang].split('\n')[i] : text
+      const prior = source?.[lang].replace(/\s+/gu, ' ').trim()
+      const value = prior?.length > 160 ? prior.slice(0, 160) + '…' : prior ?? excerpt
       panel.append(el('div', 'part', projectName(target), el('p', '', value)))
     })
-    panel.append(button(t('splitConfirm'), () => resolvePending(row, 'split'), 'primary approve', 'split'))
+    panel.append(button(t(resume ? 'resumeConfirm' : 'splitConfirm'),
+      () => resolvePending(row, 'split'), 'primary approve', resume ? 'check' : 'split'))
   }
   const options = el('div', 'targets')
   function pick(target) {
@@ -235,7 +243,7 @@ function choices(row) {
       if (p.id !== suggested?.project || s.id !== suggested.session) pick({ project: p.id, session: s.id })
     }
   }
-  if (plan) panel.append(el('details', '', el('summary', '', t('whole')), options))
+  if (plan) panel.append(el('details', '', el('summary', '', t(resume ? 'resumeOne' : 'whole')), options))
   else panel.append(options)
   panel.append(button(t('cancel'), () => resolvePending(row, 'cancel'), 'cancel'))
   return panel
@@ -263,6 +271,22 @@ function renderRow(row) {
   return item
 }
 
+function examples() {
+  const pair = state.tasks()?.length > 1
+  const key = lang + '-' + pair
+  if ($('examples').dataset.options === key) return
+  $('examples').dataset.options = key
+  $('examples').replaceChildren(el('span', '', t('try')), ...[
+    ['follow', 'reply'], pair ? ['resume', 'circle-check'] : ['previous', 'undo-2'], ['split', 'split'],
+  ].map(([key, glyph]) => {
+    const btn = button(t(key), () => send(samples[key][lang]), 'example', glyph)
+    btn.replaceChildren(icon(glyph), el('span', 'long', t(key)), el('span', 'short', t(key + 'Short')))
+    btn.title = samples[key][lang]
+    btn.dataset.example = key
+    return btn
+  }))
+}
+
 function syncInput() {
   const waiting = !!state.pending
   input.disabled = waiting
@@ -274,6 +298,7 @@ function syncInput() {
   $('mode').setAttribute('aria-pressed', String(state.confirm))
   $('mode').replaceChildren(icon(state.confirm ? 'circle-check' : 'shuffle', 16), t(state.confirm ? 'askFirst' : 'onlyLocal'))
   $('mode').title = t('toggle')
+  if (!waiting) examples()
   $('examples').hidden = waiting
   $('write').classList.toggle('waiting', waiting)
 }
@@ -320,15 +345,6 @@ function paint() {
   $('log').setAttribute('aria-label', t('log'))
   $('log').replaceChildren(...state.rows.map(renderRow))
   input.setAttribute('aria-label', t('input'))
-  $('examples').replaceChildren(el('span', '', t('try')), ...[
-    ['follow', 'reply'], ['previous', 'undo-2'], ['split', 'split'],
-  ].map(([key, glyph]) => {
-    const btn = button(t(key), () => send(samples[key][lang]), 'example', glyph)
-    btn.replaceChildren(icon(glyph), el('span', 'long', t(key)), el('span', 'short', t(key + 'Short')))
-    btn.title = samples[key][lang]
-    btn.dataset.example = key
-    return btn
-  }))
   $('status').replaceChildren(icon('chart-no-axes-column', 17), t('status'))
   label($('send'), t('send')).replaceChildren(icon('arrow-up', 22))
   $('privacy').replaceChildren(icon('lock-keyhole', 14), t('privacy'))

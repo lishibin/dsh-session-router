@@ -28,7 +28,7 @@ export const turnSchema = z.strictObject({
   candidates: z.array(key).optional(),
   floor: z.int().nonnegative().optional(),
   reason: key.optional(), code: key.optional(),
-  parts: z.array(z.strictObject({ id, text, target })).min(2).max(6).optional(),
+  parts: z.array(z.strictObject({ id, text, target, source: id.optional() })).min(2).max(6).optional(),
   approved: z.boolean().optional(),
   accepted: z.int().optional(), group: id.optional(),
   pending: key.optional(), shared: z.boolean().optional(),

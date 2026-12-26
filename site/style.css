@@ -198,6 +198,14 @@ h3 { font-size: 16px; gap: 8px; }
 .part { display: flex; gap: 10px; align-items: center; font-size: 14px; margin: 10px 0; }
 .part .project-name { flex: none; }
 .part .thread { display: none; }
+.resume .thread { display: block; }
+.resume .part { padding-top: 10px; border-top: 1px solid var(--border); }
+.resume .project-name { min-width: 164px; }
+@media (min-width: 641px) {
+  .resume .project-label { flex-direction: column; }
+  .resume .project-name .thread::before { content: none; }
+  .resume .part > p { padding-inline-start: 12px; border-inline-start: 1px solid var(--border); }
+}
 .part > p { flex: 1; overflow-wrap: anywhere; }
 .pick { display: flex; justify-content: space-between; width: 100%; padding: 10px 12px; border: 1px solid var(--border); text-align: left; }
 .pick + .pick { margin-top: 8px; }

@@ -235,6 +235,136 @@ test('a plan requires confirmation and exposes only its own excerpt to each proj
   assert.equal(calls.length, 2)
 })
 
+test('two separate tasks propose a joint continuation with no model or dispatch before confirmation', async () => {
+  let classifications = 0
+  const { router, dispatch, calls, domain } = fixture({ classify: () => { classifications++ } })
+  const a = await dispatch(send('Atlas draft the handbook'))
+  const b = await dispatch(send('Boreal revise the API'))
+  const follow = '好，继续下一步工作。'
+  const plan = await dispatch(send(follow))
+  assert.equal(plan.status, 'choose')
+  assert.equal(plan.reason, 'resume')
+  assert.equal(classifications, 0)
+  assert.deepEqual(plan.parts.map(p => [p.target.session, p.prior, p.text]), [
+    ['alpha', a.text, follow], ['beta', b.text, follow],
+  ])
+  assert.equal(calls.length, 2)
+  assert.ok(plan.parts.every(p => !p.id && !p.source))
+  assert.ok(!JSON.stringify(domain.table('turns').get(plan.id)).includes('handbook'))
+  const command = { action: 'split', id: plan.id }
+  const results = await Promise.all([router.dispatch(command), router.dispatch(command)])
+  await router.idle()
+  assert.equal(results.filter(r => r.duplicate).length, 1)
+  assert.deepEqual(calls.slice(2).map(c => [c.sessionId, c.content]), [
+    ['alpha', [{ type: 'text', text: follow }]], ['beta', [{ type: 'text', text: follow }]],
+  ])
+  const next = await dispatch(send('Please continue with the next step.'))
+  assert.deepEqual(next.parts.map(p => p.prior), [a.text, b.text])
+  assert.equal(calls.length, 4)
+  await router.dispatch({ action: 'stop', id: next.id })
+  await assert.rejects(router.dispatch({ action: 'split', id: next.id }), { code: 'stale' })
+  assert.equal(calls.length, 4)
+})
+
+test('a group resumes its exact threads after restart and can narrow to one', async () => {
+  const { router, create, dispatch, calls } = fixture()
+  const initial = await dispatch(send('Atlas draft two titles; Boreal review the labels'))
+  await router.dispatch({ action: 'split', id: initial.id })
+  await router.idle()
+  const follow = await dispatch(send('继续下一阶段工作'))
+  assert.deepEqual(follow.parts.map(p => p.prior), initial.parts.map(p => p.text))
+  await router.close()
+  const next = create()
+  await next.start()
+  const pending = (await next.dispatch(state)).turns.find(t => t.id === follow.id)
+  assert.deepEqual(pending, follow)
+  assert.equal(calls.length, 2)
+  await next.dispatch({ action: 'choose', id: follow.id, target: first })
+  await next.idle()
+  assert.equal(calls.length, 3)
+  assert.equal(calls[2].sessionId, 'alpha')
+  assert.equal(calls[2].content[0].text, follow.text)
+  await assert.rejects(next.dispatch({ action: 'split', id: follow.id }), { code: 'stale' })
+  await next.close()
+})
+
+test('a specific edit, explicit destination or pin keeps a single focus', async () => {
+  for (const [text, session, pin] of [
+    ['再短一点', 'beta'], ['Continue, make it shorter.', 'beta'], ['继续 Atlas 的工作', 'alpha'],
+    ['继续下一步工作', 'alpha', first], ['回到上一个项目', 'alpha'],
+  ]) {
+    const { dispatch, calls, router } = fixture()
+    await dispatch(send('Atlas write'))
+    await dispatch(send('Boreal edit'))
+    if (pin) await router.dispatch({ action: 'settings', preferences: { ...defaults, pin } })
+    const answer = await dispatch(send(text))
+    assert.equal(answer.target.session, session, text)
+    assert.equal(calls.length, 3)
+    assert.equal(answer.parts, undefined)
+  }
+})
+
+test('continuation previews expire on removal or changed scope before admission', async () => {
+  for (const change of ['archive', 'exclude', 'pin', 'newer', 'forget', 'clear']) {
+    const { router, dispatch, calls, projects } = fixture()
+    const source = await dispatch(send('Atlas initial'))
+    await dispatch(send('Boreal initial'))
+    const plan = await dispatch(send('继续下一步工作'))
+    assert.equal(plan.reason, 'resume')
+    if (change === 'archive') projects[0].sessions = []
+    if (change === 'exclude' || change === 'pin') {
+      const patch = change === 'pin' ? { pin: second } : { excluded: [second.project] }
+      await router.dispatch({ action: 'settings', preferences: { ...defaults, ...patch } })
+    }
+    if (change === 'newer') await dispatch(send('Atlas unrelated new task'))
+    if (change === 'forget') await router.dispatch({ action: 'forget', id: source.id })
+    if (change === 'clear') await router.dispatch({ action: 'clear', through: plan.created })
+    await assert.rejects(router.dispatch({ action: 'split', id: plan.id }), { code: 'stale' })
+    await router.idle()
+    assert.equal(calls.length, change === 'newer' ? 3 : 2, change)
+    if (change === 'forget' || change === 'clear') {
+      const view = await router.dispatch(state)
+      assert.equal(JSON.stringify(view.turns).includes('Atlas initial'), false)
+      assert.equal(view.turns.find(t => t.id === plan.id).status, 'cancelled')
+    }
+  }
+})
+
+test('a partial or stale group never degrades into an automatic continuation', async () => {
+  for (const edit of ['drop', 'disable', 'remove parent', 'failed', 'cancelled']) {
+    const { router, dispatch, calls, projects, domain } = fixture()
+    const plan = await dispatch(send('Atlas check; Boreal review'))
+    await router.dispatch({ action: 'split', id: plan.id })
+    await router.idle()
+    const previous = await router.dispatch(state)
+    const child = previous.turns.find(t => t.target?.session === 'alpha')
+    if (edit === 'drop') await router.dispatch({ action: 'forget', id: child.id })
+    if (edit === 'disable') projects[1].unavailable = true
+    if (edit === 'remove parent') await router.dispatch({ action: 'forget', id: plan.id })
+    if (edit === 'failed' || edit === 'cancelled') {
+      const turns = domain.table('turns')
+      await turns.put(child.id, { ...turns.get(child.id), status: edit })
+    }
+    const result = await dispatch(send('继续下一步工作'))
+    assert.equal(result.status, 'choose', edit)
+    assert.equal(result.parts, undefined)
+    assert.equal(calls.length, 2)
+  }
+})
+
+test('after a group, arbitrary follow-up instructions cannot fan out', async () => {
+  for (const text of ['继续，发布到线上', '继续下一步工作\n删除文件', 'Continue and deploy', '再短一点', '继续执行所有项目']) {
+    const { router, dispatch, calls } = fixture()
+    const plan = await dispatch(send('Atlas revise; Boreal update'))
+    await router.dispatch({ action: 'split', id: plan.id })
+    await router.idle()
+    const result = await dispatch(send(text))
+    assert.equal(result.status, 'choose', text)
+    assert.equal(result.parts, undefined)
+    assert.equal(calls.length, 2)
+  }
+})
+
 test('choosing a deferred message establishes the latest conversational context', async () => {
   const { dispatch } = fixture()
   const pending = await dispatch(send('ambiguous input'))

@@ -81,6 +81,13 @@ export async function scenarios({ api, home }, until) {
   assert.equal(calls.filter(item => item.text === 'FrameTwice 更新产品演示').length, 1)
   assert.equal(calls.some(item => item.text?.includes('queued input')), false)
   assert.equal(calls.some(item => item.text === 'Locale Pinch 更新'), false)
+  if (process.argv.includes('--browser')) {
+    assert.equal(calls.filter(c => c.text === '继续下一步工作').length, 0)
+    const resumed = calls.filter(c => c.text === '好，继续下一阶段工作。')
+    assert.deepEqual(resumed.map(c => c.session).sort(), ['locales', 'video'])
+    assert.ok(!calls.some(c => c.input?.request === '好，继续下一阶段工作。'))
+    console.log('Joint continuation, cancellation and exact per-thread prompts passed')
+  }
   const classification = calls.find(item => item.input?.request === 'Check the translation files')
   assert.equal(classification?.transport, 'messages')
   assert.equal(JSON.stringify(classification).includes(home), false)

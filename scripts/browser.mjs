@@ -45,6 +45,7 @@ export async function browserCheck({ entry, phase }) {
     stage = 'panel'
     const panel = page.frameLocator('iframe[title="总会话"],iframe[title="One Chat"]')
     const input = panel.locator('#input')
+    const prior = panel.locator('.clarify .summary section p')
     await input.waitFor()
     const wait = selector => panel.locator(selector).first().waitFor({ state: 'visible' })
     const click = selector => panel.locator(selector).first().click()
@@ -64,6 +65,15 @@ export async function browserCheck({ entry, phase }) {
     if (phase === 'fresh') {
       await send('Locale Pinch 把“添加语言”翻译成日文')
       await panel.getByText('言語を追加', { exact: true }).waitFor()
+      stage = 'paired continuation preview'
+      await send('继续下一步工作')
+      await wait('.clarify .summary')
+      assert.deepEqual(await prior.allTextContents(),
+        ['FrameTwice 给产品演示想一句开场白', 'Locale Pinch 把“添加语言”翻译成日文'])
+      await shot('resume')
+      await click('.clarify .choices button.muted')
+      await panel.locator('.clarify').waitFor({ state: 'hidden' })
+      assert.equal(await panel.getByText('Received · 继续下一步工作', { exact: true }).count(), 0)
       await send('继续，再给一个更简短的版本')
       await panel.getByText('追加', { exact: true }).waitFor()
       await shot('conversation')
@@ -98,6 +108,14 @@ export async function browserCheck({ entry, phase }) {
       await click('.clarify button.primary')
       await panel.getByText('Received · FrameTwice：调整字幕', { exact: true }).last().waitFor()
       await panel.getByText('Received · Locale Pinch：校对日语', { exact: true }).last().waitFor()
+      stage = 'confirmed group continuation'
+      await send('好，继续下一阶段工作。')
+      await wait('.clarify .summary')
+      assert.deepEqual(await prior.allTextContents(), ['FrameTwice：调整字幕', 'Locale Pinch：校对日语'])
+      await click('.clarify button.primary')
+      const resumed = panel.getByText('Received · 好，继续下一阶段工作。', { exact: true })
+      await resumed.nth(1).waitFor()
+      assert.equal(await resumed.count(), 2)
       stage = 'DSH user question'
       await send('FrameTwice [question]')
       await wait('.turn .status button.primary')
