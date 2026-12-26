@@ -1,17 +1,19 @@
 # One Chat · DSH 总会话
 
-**[在线试用](https://lishibin.github.io/dsh-session-router/?lang=zh)** · [English](README.en.md) · [下载 v0.1.0](https://github.com/lishibin/dsh-session-router/releases/tag/v0.1.0) · [工程说明](docs/engineering.md) · [参与贡献](https://github.com/lishibin/dsh-session-router/blob/main/CONTRIBUTING.md) · [MIT](LICENSE)
+**[在线试用](https://lishibin.github.io/dsh-session-router/?lang=zh)** · [English](README.en.md) · [下载 v0.2.0](https://github.com/lishibin/dsh-session-router/releases/tag/v0.2.0) · [工程说明](docs/engineering.md) · [参与贡献](https://github.com/lishibin/dsh-session-router/blob/main/CONTRIBUTING.md) · [MIT](LICENSE)
 
-用一个对话框管理多个 DeepSeek Harness 项目。先向 FrameTwice 要一句开场白，再让 Locale Pinch 翻译一个按钮。说“继续，再短一点”时，消息会回到翻译会话。说“回到上一个项目”就能接着改开场白。
+在一个对话框里管理所有 DeepSeek Harness 项目。让 FrameTwice 写视频开场白，再让 Locale Pinch 翻译一个按钮。说“再短一点”，它会接着改按钮。说“继续下一步工作”，它会先把两项任务列给你看，确认后才分别继续。
 
-[打开交互演示](https://lishibin.github.io/dsh-session-router/?lang=zh)，点击“同时处理两个项目”，确认分发，再分别查看两个项目收到的原文。演示运行插件的本地路由规则，使用虚构项目和示例回复。输入只留在当前页面，无需安装或提供密钥。
+[直接试用双项目续做](https://lishibin.github.io/dsh-session-router/?lang=zh&demo=continue) · [查看路由测试](docs/routing.md) · [反馈一次路由](https://github.com/lishibin/dsh-session-router/issues/new?template=routing.yml)
+
+演示页直接运行插件的本地路由规则，使用虚构项目和示例回复。无需安装或提供密钥。输入只留在页面中，可以打开每个项目查看它收到的原文。
 
 ## 快速安装
 
-已有 DSH Web 和模型配置时，在终端运行一条命令。
+已有 DSH Web 和模型配置时，在终端运行下方命令。升级 v0.1.0 时，先停止 DSH Web，用同一条命令安装新版，再启动服务。
 
 ```bash
-dsh plugin --profile web add github:lishibin/dsh-session-router#v0.1.0
+dsh plugin --profile web add github:lishibin/dsh-session-router#v0.2.0
 ```
 
 启动或重启 `dsh web`，从侧栏或“更多”打开“总会话”。这条命令使用 pnpm 安装指定 GitHub 版本。已在 macOS、Node.js 24.22.3 和 DSH 0.2.2-rc.5、0.3.0-rc.4 上验证。
@@ -26,7 +28,7 @@ dsh plugin --profile web add github:lishibin/dsh-session-router#v0.1.0
 
 1. 在“插件”里找到“实验性插件”，启用“自定义插件索引”。
 2. 打开“发现” → “添加索引源”，粘贴下方地址并添加。看到 One Chat 出现在列表后，关闭“索引源”窗口。
-3. 点击 One Chat 旁的“安装”，核对仓库 `lishibin/dsh-session-router` 和 [v0.1.0 对应的提交](https://github.com/lishibin/dsh-session-router/commit/e0b918814adcf4e99969417724ef85b2c6ef2d41)，再确认安装。
+3. 点击 One Chat 旁的“安装”，核对仓库 `lishibin/dsh-session-router` 和 [v0.2.0 对应的提交](https://github.com/lishibin/dsh-session-router/commits/v0.2.0/)，再确认安装。
 4. 等待安装完成，点击[立即启用](https://github.com/lishibin/dsh-session-router/blob/main/.github/images/enable.png)。侧栏或“更多”里会出现“总会话”。
 
 ```text
@@ -38,23 +40,23 @@ https://lishibin.github.io/dsh-session-router/index.json
 <details>
 <summary>手动下载、SHA-256 校验和源码构建</summary>
 
-从 GitHub 下载[插件安装包](https://github.com/lishibin/dsh-session-router/releases/download/v0.1.0/dsh-session-router-0.1.0.tgz)和[校验文件](https://github.com/lishibin/dsh-session-router/releases/download/v0.1.0/SHA256SUMS)，将两个文件放在同一目录。也可以用 GitHub CLI 下载这两个文件。
+从 GitHub 下载[插件安装包](https://github.com/lishibin/dsh-session-router/releases/download/v0.2.0/dsh-session-router-0.2.0.tgz)和[校验文件](https://github.com/lishibin/dsh-session-router/releases/download/v0.2.0/SHA256SUMS)，将两个文件放在同一目录。也可以用 GitHub CLI 下载这两个文件。
 
 ```bash
-gh release download v0.1.0 --repo lishibin/dsh-session-router \
-  --pattern 'dsh-session-router-0.1.0.tgz' --pattern 'SHA256SUMS'
+gh release download v0.2.0 --repo lishibin/dsh-session-router \
+  --pattern 'dsh-session-router-0.2.0.tgz' --pattern 'SHA256SUMS'
 ```
 
 在下载目录执行校验和安装。以下命令适用于 macOS 和装有 `shasum` 的 Linux。也可用 `sha256sum -c SHA256SUMS` 校验。校验失败请停止安装。
 
 ```bash
-shasum -a 256 -c SHA256SUMS && dsh plugin --profile web add "$PWD/dsh-session-router-0.1.0.tgz"
+shasum -a 256 -c SHA256SUMS && dsh plugin --profile web add "$PWD/dsh-session-router-0.2.0.tgz"
 dsh web
 ```
 
 如果 DSH Web 已经在运行，安装后重启该实例。安装时 DSH 使用 pnpm 解析运行依赖。插件复用 DSH 的模型配置。
 
-从源码构建时，在仓库根目录执行 `npm ci` 和 `npm pack`，然后用 `dsh plugin --profile web add` 安装本地构建的 `.tgz`。GitHub 提供的 Source code 压缩包用于开发。[查看本版本测试记录](https://github.com/lishibin/dsh-session-router/blob/v0.1.0/VERIFICATION.md)。
+从源码构建时，在仓库根目录执行 `npm ci` 和 `npm pack`，然后用 `dsh plugin --profile web add` 安装本地构建的 `.tgz`。GitHub 提供的 Source code 压缩包用于开发。[查看本版本测试记录](https://github.com/lishibin/dsh-session-router/blob/v0.2.0/VERIFICATION.md)。
 
 </details>
 
@@ -70,7 +72,8 @@ dsh web
 | 输入或操作 | 行为 |
 | --- | --- |
 | `宣传片 把开头缩短两秒` | 用项目别名定位工作区。有多个主题时进一步判断会话 |
-| `继续，把字幕放大` | 在上下文清晰时延续最近的任务 |
+| `再短一点` | 在上下文清晰时延续最近的任务 |
+| `继续下一步工作` | 刚处理两个不同项目时先预览两项任务，确认后各自继续 |
 | `回到上一个项目` | 找到上一次使用的另一个项目会话 |
 | `FrameTwice 新开一个会话讨论定价` | 让 DSH 在指定工作区创建会话 |
 | `汇总所有项目进展` 或 `/status` | 本地读取可用项目的运行数量和近期会话里最近完成的文字回复 |
@@ -93,6 +96,15 @@ Locale Pinch：校对日语
 
 [查看分发预览](docs/split.png) · [查看原生审批](docs/approval.png)
 
+### 两个项目一起继续
+
+连续两条任务分别通过项目名、会话标题或模型选中不同项目后，单独说“继续”或“继续下一步工作”，会先出现[任务预览](docs/continue.png)。刚确认过一组分发时，会预览原来那组会话，最多六个。
+
+- **确认一起继续**会将本次追问分别发往原会话。上次的任务只在预览里摘录，不会再次发出。
+- **只继续一个会话**可以改选一个目标。**取消**会放弃这次待确认的请求。
+- 如果刚刚新建、手动选定或固定了会话，追问会优先沿用该会话。具体修改如“再短一点”只针对最近的明确目标。上文是一组任务时会让你选择。
+- 项目被禁用、任务被清除，或目标会话又收到了新的总会话任务时，旧预览可能失效。分发后各任务独立运行，停止其中一条不会撤回其他项目已做的操作。
+
 ### 三种路由方式
 
 - **自动选择**优先使用项目名、目录名、别名、会话标题和追问关系。需要语义判断时使用 DSH 默认模型。置信度低于 0.86、候选不完整、模型不可用、检测到多项目冲突或部分高影响意图时，会要求确认。
@@ -108,10 +120,12 @@ Locale Pinch：校对日语
 - 目标会话会收到你输入的原文或你确认的片段。工具和网络访问遵循该会话配置。项目范围控制**路由候选**，不能替代文件系统沙箱。取消勾选不会停止原有任务或删除旧记录。
 - 自动发现工作区，也可使用拥有可验证目录的独立会话。跳过已归档、子代理、带父会话标记、目录失效或需要迁移的记录。新建目录、迁移和归档仍由 DSH 管理。
 - 当前输入支持文本，每条最多 32,000 个字符。回复仅展示公开文字和进度，保留前 96,000 个字符。附件、原始工具日志和其他原生视图仍在 DSH。这个插件不改变终端、ACP 或其他独立客户端。
-- 总会话由 DSH 的 `session_router` 存储域保存，最多保留最近 500 条请求。多项目任务会分别计数。清空仅移除总会话中已结束的记录，保留 DSH 原始会话、进行中的工作和待处理请求。为了避免重复提交，会保留最近 2048 个已移除请求的随机编号和时间。
+- 总会话由 DSH 的 `session_router` 存储域保存，最多保留最近 500 条请求。多项目任务会分别计数。清空会移除总会话中已结束的记录。依赖已清除任务的续做预览会取消。DSH 原始会话、进行中的工作和其他待处理请求会保留。为了避免重复提交，会保留最近 2048 个已移除请求的随机编号和时间。
 - 断线恢复会核对原始请求回执。出现“回执待核对”时，先点“重新核对”。明确执行结果前请避免手工重发有副作用的任务。尚未到达服务器的输入仅保存在当前页面，关闭页面可能丢失。
 
-## 参与讨论
+## 反馈和讨论
+
+点击回复或待确认消息下方的“反馈这次路由”。选择期望行为后，可以先看草稿。只有打开 GitHub 时才会带上预览中的版本、使用入口、结果类别、期望行为以及可选的演示场景编号。不会附带聊天内容、项目名、会话编号或路径。你在 GitHub 上提交后，Issue 才会公开。也可以[直接填写表单](https://github.com/lishibin/dsh-session-router/issues/new?template=routing.yml)。
 
 [在 DSH 社区讨论 One Chat](https://github.com/deepseek-ai/deepseek-harness/discussions/16626) 时，欢迎用两三个虚构项目举例。比如说完“继续”之后，你希望它直接接着上个任务，还是先让你选一次？请勿贴出真实会话、目录、凭据或登录链接。
 

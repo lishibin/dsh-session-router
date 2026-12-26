@@ -1,17 +1,19 @@
 # One Chat for DeepSeek Harness
 
-**[Try it online](https://lishibin.github.io/dsh-session-router/?lang=en)** · [中文](README.md) · [Download v0.1.0](https://github.com/lishibin/dsh-session-router/releases/tag/v0.1.0) · [Engineering](docs/engineering.md) · [Contribute](https://github.com/lishibin/dsh-session-router/blob/main/CONTRIBUTING.md) · [MIT](LICENSE)
+**[Try it online](https://lishibin.github.io/dsh-session-router/?lang=en)** · [中文](README.md) · [Download v0.2.0](https://github.com/lishibin/dsh-session-router/releases/tag/v0.2.0) · [Engineering](docs/engineering.md) · [Contribute](https://github.com/lishibin/dsh-session-router/blob/main/CONTRIBUTING.md) · [MIT](LICENSE)
 
-One conversation for every DeepSeek Harness project. Ask FrameTwice for an opening line, then ask Locale Pinch for a translation. “Continue, make it shorter” stays in the translation thread. “Return to the previous project” takes you back to the opening line.
+Manage all your DeepSeek Harness projects in one conversation. Ask FrameTwice for a video intro, then ask Locale Pinch to translate a button. “Make it shorter” stays with the translation. “Continue with the next step” shows both tasks for your approval.
 
-[Try the interactive demo](https://lishibin.github.io/dsh-session-router/?lang=en). Choose **Both projects**, approve the split, then open each project to see exactly what it received. The demo runs the plugin’s local routing rules with fictional projects and sample replies. Your input stays in the page. No installation or key is needed.
+[Try the two-project preview](https://lishibin.github.io/dsh-session-router/?lang=en&demo=continue) · [Routing tests](docs/routing.md) · [Report a route](https://github.com/lishibin/dsh-session-router/issues/new?template=routing.yml)
+
+The demo runs the plugin’s local routing rules with fictional projects and sample replies. No setup or API key is needed. Your input stays in the page. Open either project to see what it received.
 
 ## Quick install
 
-With DSH Web and a model already configured, run this command.
+With DSH Web and a model already configured, run this command. To upgrade from v0.1.0, stop DSH Web first, run the same command and restart the service.
 
 ```bash
-dsh plugin --profile web add github:lishibin/dsh-session-router#v0.1.0
+dsh plugin --profile web add github:lishibin/dsh-session-router#v0.2.0
 ```
 
 Start or restart `dsh web`. Open **One Chat** in the sidebar or under **More**. The command uses pnpm to install the tagged GitHub version. Tested on macOS with Node.js 24.22.3 and DSH 0.2.2-rc.5 and 0.3.0-rc.4.
@@ -26,7 +28,7 @@ If your DSH version supports [custom plugin indexes](https://github.com/deepseek
 
 1. Go to **Plugins → Experimental plugins** and enable **Custom plugin indexes**.
 2. Open **Discover → Add index source**, enter the URL below and click **Add**. Close the **Index sources** dialog once the listing appears.
-3. Click **Install** beside One Chat. Verify the repository `lishibin/dsh-session-router` and the [v0.1.0 commit](https://github.com/lishibin/dsh-session-router/commit/e0b918814adcf4e99969417724ef85b2c6ef2d41) before confirming the installation.
+3. Click **Install** beside One Chat. Verify the repository `lishibin/dsh-session-router` and the [v0.2.0 commit](https://github.com/lishibin/dsh-session-router/commits/v0.2.0/) before confirming the installation.
 4. Wait for installation to finish and select [Enable now](https://github.com/lishibin/dsh-session-router/blob/main/.github/images/enable.png). Open One Chat in the sidebar or under More.
 
 ```text
@@ -38,23 +40,23 @@ This repository maintains a single-plugin index listing One Chat. Try **Ask firs
 <details>
 <summary>Manual download, SHA-256 verification and source builds</summary>
 
-Save the [plugin archive](https://github.com/lishibin/dsh-session-router/releases/download/v0.1.0/dsh-session-router-0.1.0.tgz) and [checksum file](https://github.com/lishibin/dsh-session-router/releases/download/v0.1.0/SHA256SUMS) in the same directory. You can also download both with GitHub CLI.
+Save the [plugin archive](https://github.com/lishibin/dsh-session-router/releases/download/v0.2.0/dsh-session-router-0.2.0.tgz) and [checksum file](https://github.com/lishibin/dsh-session-router/releases/download/v0.2.0/SHA256SUMS) in the same directory. You can also download both with GitHub CLI.
 
 ```bash
-gh release download v0.1.0 --repo lishibin/dsh-session-router \
-  --pattern 'dsh-session-router-0.1.0.tgz' --pattern 'SHA256SUMS'
+gh release download v0.2.0 --repo lishibin/dsh-session-router \
+  --pattern 'dsh-session-router-0.2.0.tgz' --pattern 'SHA256SUMS'
 ```
 
 Verify and install from that directory on macOS or Linux with `shasum`. On systems with GNU coreutils you can use `sha256sum -c SHA256SUMS` instead. Stop if verification fails.
 
 ```bash
-shasum -a 256 -c SHA256SUMS && dsh plugin --profile web add "$PWD/dsh-session-router-0.1.0.tgz"
+shasum -a 256 -c SHA256SUMS && dsh plugin --profile web add "$PWD/dsh-session-router-0.2.0.tgz"
 dsh web
 ```
 
 Restart an existing Web instance after installation. DSH uses pnpm to resolve the runtime dependency. One Chat uses your DSH model configuration.
 
-To work from source, run `npm ci` and `npm pack` in the repository root, then install the locally built `.tgz` with `dsh plugin --profile web add`. The GitHub source archives are for development. See the [release test results](https://github.com/lishibin/dsh-session-router/blob/v0.1.0/VERIFICATION.md).
+To work from source, run `npm ci` and `npm pack` in the repository root, then install the locally built `.tgz` with `dsh plugin --profile web add`. The GitHub source archives are for development. See the [release test results](https://github.com/lishibin/dsh-session-router/blob/v0.2.0/VERIFICATION.md).
 
 </details>
 
@@ -70,7 +72,8 @@ One Chat opens on an ordinary visit to the Web home page. Links with a destinati
 | Input or control | What happens |
 | --- | --- |
 | `FrameTwice shorten the intro` | Find the named project, then resolve the right thread |
-| `Continue with larger subtitles` | Continue the latest unambiguous task |
+| `Make it shorter` | Continue the latest unambiguous task |
+| `Continue with the next step` | Preview both tasks after working on two projects. Confirm before sending |
 | `Return to the previous project` | Resume the most recent distinct project |
 | `FrameTwice start a new thread for pricing` | Ask DSH to open a conversation in that workspace |
 | `Summarize all projects` or `/status` | Read a local snapshot of running counts and the latest completed text reply from each recent thread |
@@ -93,6 +96,15 @@ Review the proposed excerpts before sending. Up to six distinct projects are sup
 
 [Preview a split](docs/split.png) · [Review a native approval](docs/approval.png)
 
+### Continue more than one project
+
+When two consecutive tasks match different projects by name, title or model selection, “Continue” and “Continue with the next step” open a [task preview](docs/continue.png). After a confirmed split the preview uses that group of up to six threads.
+
+- **Confirm and continue all** sends the new follow-up to each original thread. The prior tasks appear only as reminders in the preview.
+- **Continue one thread** lets you pick a single destination. **Cancel** discards this pending follow-up.
+- Creating, manually selecting or pinning a thread keeps a single focus. Specific edits like “Make it shorter” stay in the last clear thread. After a group you’ll be asked to choose.
+- Excluding a project, clearing the source tasks or sending other work to a target via One Chat can invalidate a preview. Once dispatched, each task runs independently. Stopping one task cannot undo work in another project.
+
 ### Routing options
 
 - **Auto** uses names, directory names, aliases, thread titles and recent context first. The DSH default model resolves semantic matches. Unavailable models, ambiguous or truncated candidates, confidence below 0.86 and some potentially high-impact model guesses prompt for review.
@@ -108,10 +120,12 @@ The score is self-reported. Models can be wrong and keyword checks are incomplet
 - Each selected session receives the original message or approved excerpt. Its normal policies apply. Excluding a project restricts future routing. It does not stop existing work, remove past records or create a filesystem sandbox.
 - Workspaces and independent sessions with valid directories are discovered from DSH. Archived sessions, subagents, sessions with parent markers, missing directories and sessions requiring migration are skipped.
 - The Web composer takes text up to 32,000 characters. One Chat retains up to 96,000 characters of visible text per reply. Attachments and full tool logs remain in the native client. Terminal and ACP behavior is unchanged.
-- The DSH `session_router` domain retains up to 500 requests including split parts. Clearing finished requests leaves original DSH sessions, active work and unresolved choices intact. The most recent 2,048 retired request IDs and timestamps prevent duplicate submissions.
+- The DSH `session_router` domain retains up to 500 requests including split parts. Clearing finished requests cancels previews that depend on the removed tasks. Original DSH sessions, active work and unrelated choices remain intact. The most recent 2,048 retired request IDs and timestamps prevent duplicate submissions.
 - After interruption, One Chat checks the original receipt. If delivery is unclear, choose **Check again** before repeating an operation with side effects. Messages waiting for browser submission can be lost when closing the page.
 
 ## Feedback
+
+Choose **Give routing feedback** below a reply or pending choice. Review the draft locally. Opening GitHub shares only the displayed version, demo or plugin, outcome, expectation and an optional preset name. No chat text, project names, thread identifiers or paths are attached. An issue becomes public when you submit it on GitHub. You can also [open the form directly](https://github.com/lishibin/dsh-session-router/issues/new?template=routing.yml).
 
 [Join the DSH community discussion](https://github.com/deepseek-ai/deepseek-harness/discussions/16626). When you say “continue”, which cases should resume a thread immediately, and when should One Chat ask? Please use fictional examples and omit private chats, paths, credentials and login links.
 

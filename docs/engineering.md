@@ -8,6 +8,7 @@ Run in a checkout. The browser tests use a local installation of Chrome by defau
 npm ci
 npm run check
 npm test
+npm run eval:routing -- --compare
 npm run test:host
 npm run test:host -- --browser
 ```
@@ -24,6 +25,18 @@ For a release candidate, set `ROUTER_PACKAGE` to the absolute path to the tarbal
 The test model runs on loopback and accepts a single tool-free Messages request for classification. This exercises the installed host adapter, including its request serialization and SSE decoder. Agent text replies are deterministic fixtures. Tool approval and question requests go through the host services and native browser components. The tests measure routing mechanics and interoperability. They do not establish accuracy on live models.
 
 The browser suite covers Chinese and English, automatic landing, keyboard composition, rapid consecutive messages, explicit choice, splitting, native question and approval cards, settings, aliases, pins, summaries and widths from 320 to 1366 pixels. The runner saves screenshots under `.lab/screens` or `.lab/screens-next`. The screenshots in this repo contain test workspaces only.
+
+## Upgrade and rollback
+
+Use a checkout with the original v0.1.0 release tarball in its root. The suite checks its SHA-256 before installing. It starts the old version in a temporary profile, saves preferences, a transcript and a pending split, stops DSH Web, then installs the new package in place. It also reopens that profile with v0.1.0 while a continuation is pending and upgrades again before confirmation. No existing user profile is opened.
+
+```bash
+gh release download v0.1.0 --repo lishibin/dsh-session-router --pattern 'dsh-session-router-0.1.0.tgz'
+npm run test:host -- --upgrade
+npm run test:host -- --next --upgrade
+```
+
+Add `--release` to use the current version’s existing local tarball. For a full Git checkout, [routing results and reproduction](routing.md) describe the fixed offline cases and their limitations.
 
 ## Public installation tests
 
@@ -58,6 +71,8 @@ The first command checks the local site at 13 viewport and language combinations
 
 When preparing a new release, update `site/index.json` with the exact Git commit, timestamp, version and matching engine range from the release. Update both quick starts and UI command assertions together. Verify the static build and the new index before publishing. The site uses [Lucide](https://lucide.dev/) 0.468.0 icons under the [included licenses](https://lishibin.github.io/dsh-session-router/lucide-license.txt).
 
+The [continuation demo](https://lishibin.github.io/dsh-session-router/?lang=en&demo=continue) opens with an unsent preview. Both the site and the installed panel render `src/web/feedback.js`. It builds a GitHub issue form URL solely from enumerated categories. Browser tests check the link, do not submit an issue, and reject private test markers in the draft. Bump `feedbackVersion` with the package version.
+
 ## Runtime
 
 - `src/client.js` registers a DSH sidebar panel, launches the same-origin app and mounts native interactions with a retained session reference. The client never invokes an approval callback on its own.
@@ -74,6 +89,10 @@ When preparing a new release, update `site/index.json` with the exact Git commit
 A browser UUID reserves a request before classification. A separate server-generated RPC ID is stored with the target and pre-send cursor before the single native prompt call. Duplicate input IDs reconcile to the same entry. On restart an incomplete classification needs a new choice. A submission with a missing response is checked against the native log and queue. Unknown delivery is never automatically replayed.
 
 A confirmed split has stable child IDs. If registration is interrupted, confirmation can resume without re-registering already admitted children. Running child tasks remain independent. Removal of the summary does not cancel them.
+
+A short, standalone continuation can propose the latest complete group or the last two consecutive tasks addressed by project, title or model selection. A pin, explicit target, new thread or intervening summary changes that context. The ordered source IDs live in a separate `continuations` table in the same storage domain. This keeps old strict turn schemas readable. The server derives the local preview on read and sends only the new request into each original session. The server rechecks source records, target membership and more recent One Chat requests on confirmation. Native changes outside One Chat can still change what a thread contains.
+
+When clearing history, the router also cancels dependent unconfirmed continuation previews and removes orphaned references. Older versions can display pending continuations as ordinary split plans without the task reminders. Resolve important pending items before switching versions.
 
 History is paginated in groups of 40. Clients send record versions and the latest project snapshot version to avoid re-downloading completed messages. A prior unfinished request stays visible outside the latest page and receives its terminal update. A changed profile, directory or project selection is checked again before submitting work.
 

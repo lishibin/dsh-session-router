@@ -89,6 +89,10 @@ try {
     assert.ok(overflow <= 1, base + ' examples overflow by ' + overflow)
     const inView = await page.locator('#turn-1 .bubble').evaluate(n => n.getBoundingClientRect().top >= n.parentElement.parentElement.getBoundingClientRect().top)
     assert.ok(inView, base + ' first prompt not visible')
+    if (width === 1200) {
+      const bottom = await page.locator('#inspector .workspace').last().evaluate(n => n.getBoundingClientRect().bottom)
+      assert.ok(bottom <= height, base + ' project list cut off in share image at ' + bottom)
+    }
     await shot(base)
     if (width === 1440 || width === 390) {
       await page.locator('[data-example=split]').click()
