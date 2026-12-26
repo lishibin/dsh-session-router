@@ -27,6 +27,18 @@
       },
       "versions": [
         {
+          "version": "0.2.0",
+          "publishTimestamp": 1798273034,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/lishibin/dsh-session-router",
+            "commit": "097d94b230755c49ce751c4286be163cb60e226e"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5 <0.4.0"
+          }
+        },
+        {
           "version": "0.1.0",
           "publishTimestamp": 1797947685,
           "source": {
