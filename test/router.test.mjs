@@ -374,6 +374,98 @@ test('choosing a deferred message establishes the latest conversational context'
   assert.equal(result.target.session, first.session)
 })
 
+test('a continuation proposal is tied to the original sessions, including groups of up to six', async () => {
+  for (const count of [2, 3, 4, 5, 6]) {
+    const { router, dispatch, calls, projects } = fixture()
+    for (let i = 2; i < count; i++) {
+      projects.push({
+        id: 'extra-' + i, title: 'Extra' + i, path: '/extra' + i, registered: true,
+        sessions: [{ id: 'thread-' + i, title: 'Draft ' + i, updatedAt: i }],
+      })
+    }
+    const tasks = projects.map((p, i) => p.title + ' check item ' + i)
+    const sessions = projects.map(p => p.sessions[0].id)
+    const plan = await dispatch(send(tasks.join('\n')))
+    assert.equal(plan.parts.length, count)
+    await router.dispatch({ action: 'split', id: plan.id })
+    await router.idle()
+    await router.dispatch(state)
+    for (const p of projects) p.sessions.unshift({ id: 'unrelated-' + p.id, title: 'Newer', updatedAt: 1000 })
+    const continuation = await dispatch(send('Continue with the next step.'))
+    assert.equal(calls.length, count)
+    assert.deepEqual(continuation.parts.map(p => p.prior), tasks)
+    assert.deepEqual(continuation.parts.map(p => p.target.session), sessions)
+    await router.dispatch({ action: 'split', id: continuation.id })
+    await router.idle()
+    assert.deepEqual(calls.slice(count).map(c => c.sessionId), sessions)
+    assert.ok(calls.slice(count).every(c => c.content[0].text === continuation.text))
+    await router.close()
+  }
+})
+
+test('a review, manual selection, summary or repeated project never joins unrelated earlier tasks', async () => {
+  const { router, dispatch, calls } = fixture()
+  await dispatch(send('Atlas update'))
+  await dispatch(send('Boreal check'))
+  const plan = await dispatch(send('继续下一步工作'))
+  await dispatch({ action: 'choose', id: plan.id, target: first })
+  assert.equal((await dispatch(send('继续'))).target.session, first.session)
+  await dispatch(send('Boreal check'))
+  await dispatch(send('Boreal revise'))
+  assert.equal((await dispatch(send('继续'))).target.session, second.session)
+  await dispatch(send('/status'))
+  const before = calls.length
+  const stopped = await dispatch(send('继续'))
+  assert.equal(stopped.status, 'choose')
+  assert.equal(stopped.parts, undefined)
+  assert.equal(calls.length, before)
+  await router.close()
+})
+
+test('source IDs stay outside v0.1 turn records and retire on manual choice or clearing', async () => {
+  const { domain, router, dispatch, create } = fixture()
+  const a = await dispatch(send('Atlas draft instructions'))
+  const b = await dispatch(send('Boreal draft labels'))
+  const plan = await dispatch(send('继续下一步工作'))
+  const refs = domain.table('continuations')
+  assert.deepEqual(refs.get(plan.id), [a.id, b.id])
+  for (const part of domain.table('turns').get(plan.id).parts) {
+    assert.deepEqual(Object.keys(part).sort(), ['id', 'target', 'text'])
+  }
+  await dispatch({ action: 'choose', id: plan.id, target: first })
+  assert.equal(refs.size, 0)
+  const standalone = await dispatch(send('Atlas check labels; Boreal inspect docs'))
+  await router.dispatch({ action: 'split', id: standalone.id })
+  await router.idle()
+  const next = await dispatch(send('继续'))
+  await router.dispatch({ action: 'split', id: next.id })
+  await router.idle()
+  const view = await router.dispatch(state)
+  assert.equal(refs.size, 1)
+  await router.dispatch({ action: 'clear', through: view.turns.at(-1).created })
+  assert.equal(refs.size, 0)
+  await refs.put(randomUUID(), [a.id, b.id])
+  await router.close()
+  const fresh = create()
+  await fresh.start()
+  assert.equal(refs.size, 0)
+  await fresh.close()
+})
+
+test('missing continuation metadata cannot turn into a broadcast after restart', async () => {
+  const { domain, router, dispatch, create, calls } = fixture()
+  await dispatch(send('Atlas check labels'))
+  await dispatch(send('Boreal inspect docs'))
+  const plan = await dispatch(send('继续'))
+  await router.close()
+  await domain.table('continuations').deleteMany([plan.id])
+  const fresh = create()
+  await fresh.start()
+  await assert.rejects(fresh.dispatch({ action: 'split', id: plan.id }), { code: 'stale' })
+  assert.equal(calls.length, 2)
+  await fresh.close()
+})
+
 test('a split interrupted during registration can resume without sending a child twice', async () => {
   const { router, dispatch, calls, domain } = fixture()
   const plan = await dispatch(send('Atlas update guide; Boreal fix payment'))

@@ -32,13 +32,14 @@ function resumable(row) {
   return row?.target?.session && ['done', 'queued', 'running', 'waiting'].includes(row.status)
 }
 
-function previousTasks(turns, [latest, earlier]) {
+function previousTasks(turns, continuations, [latest, earlier]) {
   if (latest?.group) {
     const parent = turns.get(latest.group)
     if (parent?.status !== 'done' || parent.reason !== 'split') return
-    return parent.parts?.map(part => {
+    const sources = continuations.get(parent.id)
+    return parent.parts?.map((part, i) => {
       const child = turns.get(part.id)
-      const source = turns.get(part.source ?? part.id)
+      const source = turns.get(sources?.[i] ?? part.id)
       if (!resumable(child) || child.group !== parent.id || !resumable(source) ||
           child.target.project !== source.target.project || child.target.session !== source.target.session) return
       return { source: source.id, target: child.target }
@@ -49,13 +50,13 @@ function previousTasks(turns, [latest, earlier]) {
   }
 }
 
-function visible(turn, live, previews, turns) {
+function visible(turn, live, previews, turns, sources) {
   const { rpcId, floor, ...out } = turn
-  if (turn.parts) out.parts = turn.parts.map(({ text, target, source }) => {
+  if (turn.parts) out.parts = turn.parts.map(({ text, target }, i) => {
     // Resolve the preview on read. Never persist a second copy of the prior
     // task in a continuation or include it in the child prompt.
-    if (!source || turn.status !== 'choose') return { text, target }
-    const prior = compact(turns.get(source)?.text, 161)
+    if (!sources || turn.status !== 'choose') return { text, target }
+    const prior = compact(turns.get(sources[i])?.text, 161)
     return { text, target, prior: prior.length > 160 ? prior.slice(0, 160) + '…' : prior }
   })
   if (live?.hit && observing.has(turn.status)) {
@@ -106,6 +107,7 @@ export class SessionRouter {
     this.turns = domain.table('turns')
     this.preferences = domain.table('preferences')
     this.forgotten = domain.table('forgotten')
+    this.continuations = domain.table('continuations')
     this.classify = options.classify ?? createClassifier(ctx)
     this.scan = options.scan ?? (signal => catalog(ctx, signal))
     this.now = options.now ?? Date.now
@@ -124,6 +126,7 @@ export class SessionRouter {
   async start() {
     // A crash may have happened between any two durable writes. Never replay
     // an unconfirmed side effect. Already submitted work is observed on read.
+    await this.pruneContinuations()
     for (const row of newest(this.turns)) {
       if (observing.has(row.status)) this.previews.watch(row)
       if (row.status === 'routing') {
@@ -149,9 +152,24 @@ export class SessionRouter {
     const updated = Math.max(this.now(), (previous?.updated ?? 0) + 1)
     const clean = turnSchema.parse(JSON.parse(JSON.stringify({ ...turn, updated })))
     await this.turns.put(clean.id, clean)
+    if ((!clean.parts || clean.status === 'cancelled') && this.continuations.get(clean.id)) {
+      await this.continuations.deleteMany([clean.id])
+    }
     if (observing.has(clean.status)) this.previews.watch(clean)
     else if (previous) this.previews.release(previous)
     return clean
+  }
+
+  async pruneContinuations() {
+    const retired = []
+    for (const [id, sources] of this.continuations.entries()) {
+      const row = this.turns.get(id)
+      if (!row?.parts || row.status === 'cancelled') retired.push(id)
+      else if (row.status === 'choose' && sources.some(key => !this.turns.get(key))) {
+        await this.save({ ...row, status: 'cancelled', reason: 'stale', parts: undefined })
+      }
+    }
+    if (retired.length) await this.continuations.deleteMany(retired)
   }
 
   async discard(rows) {
@@ -159,14 +177,7 @@ export class SessionRouter {
     await this.turns.deleteMany(rows.map(row => row.id))
     for (const row of rows) this.progress.delete(row.id)
     // Drop dependent previews so a cleared task cannot reappear or be resumed.
-    if (rows.length) {
-      const removed = new Set(rows.map(r => r.id))
-      for (const row of newest(this.turns)) {
-        if (row.status === 'choose' && row.parts?.some(p => removed.has(p.source))) {
-          await this.save({ ...row, status: 'cancelled', reason: 'stale', parts: undefined })
-        }
-      }
-    }
+    if (rows.length) await this.pruneContinuations()
     if (this.forgotten.size > MAX_FORGOTTEN) {
       const stale = [...this.forgotten.entries()].sort((a, b) => b[1] - a[1]).slice(MAX_FORGOTTEN)
       await this.forgotten.deleteMany(stale.map(([id]) => id))
@@ -246,7 +257,8 @@ export class SessionRouter {
     const updates = page.filter(t => observing.has(t.status) || previous.get(t.id) !== t.updated)
     return {
       ...(stamp === catalogVersion ? {} : { projects }), catalogVersion: stamp, preferences: this.settings,
-      turns: updates.reverse().map(t => visible(t, this.progress.get(t.id), this.previews, this.turns)),
+      turns: updates.reverse().map(t => visible(t, this.progress.get(t.id), this.previews,
+        this.turns, this.continuations.get(t.id))),
       ...(known ? { removed: [...previous.keys()].filter(id => !this.turns.get(id)) } : {}),
       hasMore: filtered.length > PAGE,
       before: filtered[PAGE - 1]?.created,
@@ -268,11 +280,14 @@ export class SessionRouter {
       const missing = plan.parts.filter(p => !this.turns.get(p.id) && this.forgotten.get(p.id) === undefined)
       if (missing.some(p => !resolveTarget(targets, p.target))) throw new RouterError('stale')
       const rows = newest(this.turns)
-      for (const part of missing) {
-        if (!part.source) continue
-        const source = this.turns.get(part.source)
-        const changed = rows.some(t => (t.accepted ?? t.created) > plan.accepted &&
-          t.target?.session === part.target.session && t.group !== plan.id)
+      const sources = this.continuations.get(plan.id)
+      if (plan.parts.every(part => part.text === plan.text) && sources?.length !== plan.parts.length) {
+        throw new RouterError('stale')
+      }
+      if (sources) for (const part of missing) {
+        const source = this.turns.get(sources[plan.parts.indexOf(part)])
+        const changed = rows.some(t => (t.accepted ?? t.created) > plan.accepted && t.group !== plan.id &&
+          (t.target?.session === part.target.session || t.status === 'routing'))
         if (this.settings.pin || changed || !resumable(source) || source.target.session !== part.target.session ||
             source.target.project !== part.target.project) throw new RouterError('stale')
       }
@@ -347,10 +362,15 @@ export class SessionRouter {
       guard(access)
       if (this.settings.revision !== revision) throw new RouterError('settingsChanged')
     }
-    const update = (patch, expected = 'routing') => this.writes(async () => {
+    const update = (patch, expected = 'routing', sources) => this.writes(async () => {
       const current = this.turns.get(row.id)
       if (current?.status !== expected) throw new RouterError('stale')
       if (expected === 'routing') check()
+      if (sources) {
+        if (sources.some(key => !resumable(this.turns.get(key)))) throw new RouterError('stale')
+        await this.continuations.put(row.id, sources)
+        check()
+      }
       return this.save({ ...current, ...patch })
     })
     check()
@@ -375,16 +395,16 @@ export class SessionRouter {
     const blocked = projectMatches(row.text, disabled).length > 0
     const choice = direct ? { kind: 'route', reason: 'manual', target: direct } : await route({
       text: row.text, projects, recent, pin: preferences.pin, mode: preferences.mode, unclearContext,
-      classify: this.classify, signal, blocked, tasks: previousTasks(this.turns, context),
+      classify: this.classify, signal, blocked, tasks: previousTasks(this.turns, this.continuations, context),
     })
     check()
     if (choice.kind === 'choose') {
       const split = choice.parts ?? (choice.reason === 'multiple' && !blocked
         ? await splitPlan(row.text, projects, recent) : undefined)
-      const parts = split?.map(p => ({
-        id: randomUUID(), text: p.text, target: labelTarget(p.selected), source: p.source,
-      }))
-      return update({ status: 'choose', reason: choice.reason, candidates: choice.candidates, suggested: choice.suggested, parts })
+      const parts = split?.map(p => ({ id: randomUUID(), text: p.text, target: labelTarget(p.selected) }))
+      const sources = choice.parts?.map(p => p.source)
+      return update({ status: 'choose', reason: choice.reason, candidates: choice.candidates,
+        suggested: choice.suggested, parts }, 'routing', sources)
     }
     const resolve = async target => {
       const current = resolveTarget(available(await this.projects(true), this.settings), target)

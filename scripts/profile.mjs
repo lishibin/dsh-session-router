@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -78,28 +79,50 @@ export async function withProfile(test) {
     console.log('Testing DSH ' + version)
     const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
     const install = await installSource(pkg, home, run, version)
-    if (process.argv.includes('--discover')) {
+    const upgrading = process.argv.includes('--upgrade')
+    const installed = join(home, 'profiles/web/node_modules', pkg.name, 'package.json')
+    const verify = async expected => {
+      const info = JSON.parse(await readFile(installed, 'utf8'))
+      assert.equal(info.name, pkg.name)
+      assert.equal(info.version, expected)
+      assert.equal(info.dsh.client.platform, 'web')
+    }
+    const add = source => run(dsh, ['plugin', '--profile', 'web', 'add', source])
+    const expected = install.version ?? pkg.version
+    const previous = join(root, 'dsh-session-router-0.1.0.tgz')
+    if (upgrading) {
+      assert.ok(!process.argv.includes('--discover'), 'Use a CLI install source for upgrade checks')
+      assert.equal(createHash('sha256').update(await readFile(previous)).digest('hex'),
+        '54cad8fb5286f051968b63f7058c43c40b00497756a4476b733a581603d21340')
+      run(dsh, ['web', '--dump-config'])
+      add(previous)
+    } else if (process.argv.includes('--discover')) {
       assert.ok(process.argv.includes('--index') && process.argv.includes('--next'),
         'Discover requires --index and --next')
       const { discoverInstall } = await import('./discover.mjs')
       await discoverInstall({ dsh, env, work, home, install })
     } else {
       if (!install.version) run(dsh, ['web', '--dump-config'])
-      run(dsh, ['plugin', '--profile', 'web', 'add', install.source])
+      add(install.source)
     }
-    const installed = join(home, 'profiles/web/node_modules', pkg.name, 'package.json')
-    const actual = JSON.parse(await readFile(installed, 'utf8'))
-    assert.equal(actual.name, pkg.name)
-    assert.equal(actual.version, install.version ?? pkg.version)
-    assert.equal(actual.dsh.client.platform, 'web')
+    const initial = upgrading ? '0.1.0' : expected
+    await verify(initial)
     const patch = join(home, 'fixture.yml')
     const fixture = join(home, 'fixture.mjs')
     await writeFile(fixture, await readFile(new URL('../test/fixture.mjs', import.meta.url)))
     await writeFile(patch, '- insert:\n    - id: router-test\n      name: ' + JSON.stringify(pathToFileURL(fixture).href) + '\n')
-    console.log(install.version ? 'Installed the public version in an isolated Web profile'
-      : 'Installed the npm archive in an isolated Web profile')
+    console.log('Installed ' + pkg.name + '@' + initial + ' in an isolated Web profile')
     await test({
       home, version,
+      revert: upgrading ? async () => {
+        add(previous)
+        await verify('0.1.0')
+      } : undefined,
+      upgrade: upgrading ? async () => {
+        add(install.source)
+        await verify(expected)
+        console.log('Upgraded the temporary Web profile to ' + expected)
+      } : undefined,
       boot: (phase, runTest) => boot({ phase, runTest, env, patch, work, home }),
     })
     run(dsh, ['plugin', '--profile', 'web', 'remove', 'dsh-session-router'])

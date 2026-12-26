@@ -28,7 +28,7 @@ export const turnSchema = z.strictObject({
   candidates: z.array(key).optional(),
   floor: z.int().nonnegative().optional(),
   reason: key.optional(), code: key.optional(),
-  parts: z.array(z.strictObject({ id, text, target, source: id.optional() })).min(2).max(6).optional(),
+  parts: z.array(z.strictObject({ id, text, target })).min(2).max(6).optional(),
   approved: z.boolean().optional(),
   accepted: z.int().optional(), group: id.optional(),
   pending: key.optional(), shared: z.boolean().optional(),
@@ -45,6 +45,9 @@ export const domainSpec = {
     turns: { valueSchema: turnSchema },
     preferences: { valueSchema: settings },
     forgotten: { valueSchema: z.int().nonnegative() },
+    // v0.1 validates every turn with a strict schema. Keep the ordered list
+    // of source IDs separate so switching versions preserves the transcript.
+    continuations: { valueSchema: z.array(id).min(2).max(6) },
   },
 }
 

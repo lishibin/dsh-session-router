@@ -17,7 +17,11 @@ async function until(api, id, expected = ['done']) {
   throw new Error('Expected ' + expected + ', got ' + JSON.stringify(row))
 }
 
-await withProfile(async ({ boot }) => {
+await withProfile(async ({ boot, upgrade, revert }) => {
+  if (upgrade) {
+    const { verifyUpgrade } = await import('./upgrade.mjs')
+    return verifyUpgrade({ boot, upgrade, revert, until })
+  }
   const id = randomUUID()
   let saved
   const browser = process.argv.includes('--browser') ? await import('./browser.mjs') : null
