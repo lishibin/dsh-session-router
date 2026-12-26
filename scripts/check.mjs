@@ -13,6 +13,15 @@ assert.equal(manifest.name, lock.name)
 assert.equal(manifest.dsh.client.platform, 'web')
 assert.ok((await read('cordis.patch.yml')).includes('name: ' + manifest.name))
 
+const screenshots = JSON.parse(await read('screenshots.json'))
+assert.ok(Array.isArray(screenshots) && screenshots.length >= 1 && screenshots.length <= 8)
+assert.equal(new Set(screenshots).size, screenshots.length)
+for (const image of screenshots) assert.match(image, /^docs\/[a-z0-9-]+\.png$/u)
+for (const image of ['.github/images/one-chat.png', ...screenshots]) {
+  const data = await readFile(join(root, image))
+  assert.equal(data.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', image)
+}
+
 let files = 0
 const code = []
 for (const dir of ['src', 'test', 'scripts', 'site']) {
