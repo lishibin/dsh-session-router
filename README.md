@@ -111,6 +111,12 @@ Locale Pinch：校对日语
 - 总会话由 DSH 的 `session_router` 存储域保存，最多保留最近 500 条请求。多项目任务会分别计数。清空仅移除总会话中已结束的记录，保留 DSH 原始会话、进行中的工作和待处理请求。为了避免重复提交，会保留最近 2048 个已移除请求的随机编号和时间。
 - 断线恢复会核对原始请求回执。出现“回执待核对”时，先点“重新核对”。明确执行结果前请避免手工重发有副作用的任务。尚未到达服务器的输入仅保存在当前页面，关闭页面可能丢失。
 
+## 参与讨论
+
+[在 DSH 社区讨论 One Chat](https://github.com/deepseek-ai/deepseek-harness/discussions/16626) 时，欢迎用两三个虚构项目举例。比如说完“继续”之后，你希望它直接接着上个任务，还是先让你选一次？请勿贴出真实会话、目录、凭据或登录链接。
+
+遇到可复现的问题请提交 [Issue](https://github.com/lishibin/dsh-session-router/issues/new/choose)。也可查看[安装与演示测试记录](https://github.com/lishibin/dsh-session-router/blob/main/VERIFICATION.md)。
+
 ## 卸载
 
 ```bash

@@ -111,6 +111,12 @@ The score is self-reported. Models can be wrong and keyword checks are incomplet
 - The DSH `session_router` domain retains up to 500 requests including split parts. Clearing finished requests leaves original DSH sessions, active work and unresolved choices intact. The most recent 2,048 retired request IDs and timestamps prevent duplicate submissions.
 - After interruption, One Chat checks the original receipt. If delivery is unclear, choose **Check again** before repeating an operation with side effects. Messages waiting for browser submission can be lost when closing the page.
 
+## Feedback
+
+[Join the DSH community discussion](https://github.com/deepseek-ai/deepseek-harness/discussions/16626). When you say “continue”, which cases should resume a thread immediately, and when should One Chat ask? Please use fictional examples and omit private chats, paths, credentials and login links.
+
+For reproducible problems, [file an issue](https://github.com/lishibin/dsh-session-router/issues/new/choose). See the [installation and demo test results](https://github.com/lishibin/dsh-session-router/blob/main/VERIFICATION.md) for the checks already covered.
+
 ## Uninstall
 
 ```bash
