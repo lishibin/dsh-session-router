@@ -7,6 +7,7 @@ const ASSETS = new Map([
   [ROOT + '/', ['index.html', 'text/html']],
   [ROOT + '/ui.js', ['ui.js', 'text/javascript']],
   [ROOT + '/dialogs.js', ['dialogs.js', 'text/javascript']],
+  [ROOT + '/feedback.js', ['feedback.js', 'text/javascript']],
   [ROOT + '/turn.js', ['turn.js', 'text/javascript']],
   [ROOT + '/messages.js', ['messages.js', 'text/javascript']],
   [ROOT + '/format.js', ['format.js', 'text/javascript']],

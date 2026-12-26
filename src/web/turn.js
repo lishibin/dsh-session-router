@@ -3,6 +3,8 @@ import { t, threads } from './messages.js'
 
 export const active = row => !['done', 'cancelled', 'unknown', 'failed'].includes(row.status)
 
+const feedback = (row, app) => button('feedback', 'feedback', () => app.dialogs.feedback(row), 'square muted', false)
+
 function actions(row, app) {
   const group = el('div', 'turn-actions', time(row.created))
   if (row.reply) group.append(button('copy', 'copy', async () => {
@@ -18,6 +20,7 @@ function actions(row, app) {
     group.append(button(pinned ? 'unpin' : 'pin', 'pin', () => app.pin(pinned ? null : target),
       'square' + (pinned ? ' accent' : ''), false))
   }
+  if (row.status === 'done' && (row.target || row.summary)) group.append(feedback(row, app))
   if (['cancelled', 'failed', 'unknown'].includes(row.status)) {
     group.append(button('reuse', 'edit', () => app.edit(row), 'square', false))
   }
@@ -59,7 +62,7 @@ function chooser(row, app) {
     const controls = el('div', 'choices', button(resume ? 'resumeAll' : 'separate', 'check',
       () => app.run({ action: 'split', id: row.id }), 'primary'))
     if (!row.approved) controls.append(button(resume ? 'resumeOne' : 'single', null, () => app.dialogs.picker(row)))
-    controls.append(button('cancel', null, () => app.run({ action: 'stop', id: row.id }), 'muted'))
+    controls.append(button('cancel', null, () => app.run({ action: 'stop', id: row.id }), 'muted'), feedback(row, app))
     box.append(preview, controls)
     return box
   }
@@ -88,7 +91,7 @@ function chooser(row, app) {
   }
   if (projects.length) choices.append(button('more', 'chevron', () => app.dialogs.picker(row)))
   else choices.append(button('manage', 'settings', app.dialogs.projects))
-  choices.append(button('cancel', null, () => app.run({ action: 'stop', id: row.id }), 'muted'))
+  choices.append(button('cancel', null, () => app.run({ action: 'stop', id: row.id }), 'muted'), feedback(row, app))
   box.append(choices)
   return box
 }

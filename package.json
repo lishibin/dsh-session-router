@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-router",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One conversation for all DeepSeek Harness projects. Route requests, resume threads and follow replies inside DSH Web.",
   "license": "MIT",
   "repository": {

@@ -8,6 +8,7 @@ export function el(tag, css, ...children) {
 }
 
 const paths = {
+  feedback: 'M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-6 4v-4H3V6a2 2 0 0 1 2-2zM8 9h8m-8 4h5',
   route: 'M4 5h3c5 0 5 14 10 14h3m-3-3 3 3-3 3M4 19h3c1.2 0 2.3-1 3.1-2.3M14 7.2C15 5.7 16 5 17 5h3m-3-3 3 3-3 3',
   arrow: 'M12 20V4m-7 7 7-7 7 7',
   down: 'M12 4v16m-7-7 7 7 7-7',

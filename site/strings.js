@@ -14,6 +14,7 @@ export const strings = {
   release: ['下载与校验', 'Release & checksum'],
   readme: ['安装与隐私', 'Setup & privacy'],
   issue: ['报告问题', 'Feedback'],
+  feedback: ['反馈这次路由', 'Give routing feedback'],
   copy: ['复制', 'Copy'],
   copied: ['已复制', 'Copied'],
   manualCopy: ['已选中文字，请手动复制。', 'Text selected. Copy it using your device.'],

@@ -1,6 +1,7 @@
 import { Playground, projects, samples, sessionName, messageText, replyText } from './session.js'
 import { strings, reasons, explanations } from './strings.js'
 import release from './release.js'
+import { feedbackPanel } from './feedback.js'
 
 const $ = id => document.getElementById(id)
 const query = new URLSearchParams(location.search).get('lang')
@@ -151,6 +152,16 @@ function projectList() {
   return section
 }
 
+function feedback(row, compact) {
+  let outcome = row.reason
+  if (row.pending && outcome !== 'resume') {
+    outcome = row.pending.plan ? 'preview' : row.pending.suggested ? 'review' : 'choose'
+  }
+  const content = feedbackPanel(el, { demo: true, outcome, lang, preset: row.example ? row.sample : undefined })
+  dialog(t('feedback'), compact && button(t('back'), showMobileRoute, 'back', 'chevron-left'), content)
+  content.querySelector('select').focus()
+}
+
 function trace(row, compact = false) {
   const index = state.rows.indexOf(row)
   const move = delta => {
@@ -182,6 +193,10 @@ function trace(row, compact = false) {
     step('shuffle', reasons[row.reason][lang], el('p', 'explain', explanations[row.reason][lang])),
     step(row.pending ? 'circle-help' : row.parts.length ? 'check' : 'chart-no-axes-column', t('target'),
       ...targets, !targets.length && el('p', 'explain', row.pending ? t('waiting') : t('noDeliver'))))
+  if (row.reason !== 'cancelled') {
+    pipeline.lastElementChild.lastElementChild.append(
+      button(t('feedback'), () => feedback(row, compact), 'report-action'))
+  }
   return [header, pipeline, projectList()]
 }
 

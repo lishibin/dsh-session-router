@@ -1,5 +1,6 @@
 import { button, el, icon, nameButton } from './format.js'
-import { t, threads } from './messages.js'
+import { locale, t, threads } from './messages.js'
+import { feedbackPanel } from './feedback.js'
 
 const $ = id => document.getElementById(id)
 const field = (name, type, placeholder) => {
@@ -40,6 +41,17 @@ export function dialogs(app) {
     actions.append(button('cancel', null, close), button('clearConfirm', null, async () => {
       if (await app.run(row ? { action: 'forget', id: row.id } : { action: 'clear', through })) close()
     }, 'danger'))
+  }
+  function feedback(row) {
+    open('feedback')
+    let outcome = row.reason
+    if (row.status === 'choose') {
+      if (row.parts) outcome = row.parts.some(p => p.prior !== undefined) ? 'resume' : 'preview'
+      else outcome = row.suggested ? 'review' : 'choose'
+    }
+    body.append(feedbackPanel(el, { outcome, lang: locale === 'en-US' ? 1 : 0 }))
+    actions.append(button('close', null, close))
+    body.querySelector('select').focus()
   }
   function preferences() {
     open('personal')
@@ -181,5 +193,5 @@ export function dialogs(app) {
     render()
     search.focus()
   }
-  return { picker, projects, preferences, remove, register }
+  return { picker, projects, preferences, feedback, remove, register }
 }

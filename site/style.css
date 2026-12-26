@@ -235,6 +235,13 @@ dialog::backdrop { background: #18213854; }
 .code-area { margin: 12px 0; }
 .code-line { background: var(--paper); border: 1px solid var(--border); padding: 8px 10px 8px 14px; gap: 8px; justify-content: space-between; border-radius: 12px; }
 code { white-space: pre-wrap; font: 13px/1.55 "SFMono-Regular", Consolas, monospace; overflow-wrap: anywhere; }
+.report-action { color: var(--accent); font-weight: 500; font-size: 13px; padding-inline: 0; margin-top: 4px; }
+.report-action:hover:enabled { background: transparent; text-decoration: underline; }
+.report-choice { display: block; font: inherit; background: var(--bg); color: var(--ink); width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--line); margin: 8px 0 12px; }
+.report-note { color: var(--muted); font-size: 14px; }
+.report-preview:not(:empty) { margin-top: 16px; padding: 16px; border-radius: 12px; background: var(--paper); }
+.report-preview p { margin-top: 8px; white-space: pre-line; font-size: 14px; }
+.report-link { display: inline-block; margin-top: 16px; color: var(--accent); }
 .copy-state { color: var(--green); font-size: 14px; }
 .copy-state:not(:empty) { display: block; margin-top: 4px; }
 .actions { justify-content: flex-end; margin-top: 22px; gap: 12px; }

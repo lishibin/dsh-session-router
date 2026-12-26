@@ -71,6 +71,17 @@ export async function browserCheck({ entry, phase }) {
       assert.deepEqual(await prior.allTextContents(),
         ['FrameTwice 给产品演示想一句开场白', 'Locale Pinch 把“添加语言”翻译成日文'])
       await shot('resume')
+      stage = 'local feedback preview'
+      await click('.clarify button[aria-label="反馈这次路由"]')
+      assert.equal(await panel.locator('.report-link').count(), 0)
+      await panel.locator('.report-choice').selectOption('latest')
+      const url = new URL(await panel.locator('.report-link').getAttribute('href'))
+      assert.equal(url.origin + url.pathname, 'https://github.com/lishibin/dsh-session-router/issues/new')
+      assert.equal(url.searchParams.get('template'), 'routing.yml')
+      assert.equal(await panel.locator('.report-link').getAttribute('referrerpolicy'), 'no-referrer')
+      assert.doesNotMatch(decodeURIComponent(url.href), /token|FrameTwice|Locale Pinch|添加语言|继续下一步工作|127\.0\.0\.1/u)
+      await shot('feedback')
+      await click('#close')
       await click('.clarify .choices button.muted')
       await panel.locator('.clarify').waitFor({ state: 'hidden' })
       assert.equal(await panel.getByText('Received · 继续下一步工作', { exact: true }).count(), 0)

@@ -1,0 +1,31 @@
+name: "会话去向 · Routing feedback"
+description: "告诉我们哪一步应该发到哪里，或何时应该先问你。Share an expected route or confirmation."
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这是公开 Issue。请只用虚构的例子。不要粘贴真实对话、项目名、目录、日志、凭据或登录链接。涉及数据泄露或越权请[私下报告](https://github.com/lishibin/dsh-session-router/security/advisories/new)。
+        This issue is public. Use fictional examples only. Omit real project names, messages, paths, credentials, logs and login links. [Report security issues privately](https://github.com/lishibin/dsh-session-router/security/advisories/new).
+  - type: textarea
+    id: observation
+    attributes:
+      label: "实际行为 · What happened?"
+      description: "可注明演示页或 DSH 插件、版本和路由方式。Include demo or plugin, version and mode if known."
+      placeholder: "总会话让我选一个项目。One Chat asked me to choose a project."
+    validations:
+      required: true
+  - type: input
+    id: expected
+    attributes:
+      label: "预期行为 · What did you expect?"
+      placeholder: "先预览两项任务，等我确认。Preview both tasks and wait for confirmation."
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: "虚构示例（可选） · Fictional example (optional)"
+      description: "A、B 各做了什么，你接着说了什么？Which tasks were active and what did you ask next?"
+      placeholder: |
+        A 写介绍，B 改文案 → 继续下一步工作
+        A drafts a pitch, B edits a label → continue with the next step

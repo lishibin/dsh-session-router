@@ -4,6 +4,7 @@ document.documentElement.lang = locale
 
 const pairs = {
   title: ['总会话', 'One Chat'],
+  feedback: ['反馈这次路由', 'Give routing feedback'],
   headline: ['今天想推进什么？', 'What are we working on?'],
   welcome: ['直接说想做的事，我会找到对应的项目和会话。', 'Describe a task and I’ll find the right project and conversation.'],
   empty: ['还没有可用的项目。添加已有目录，或在项目设置中启用工作区。', 'Add an existing folder or enable a workspace in project settings.'],

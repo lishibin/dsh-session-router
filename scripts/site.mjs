@@ -50,6 +50,7 @@ export async function assets() {
     assert.ok(!browser.includes('node:'))
     files.set(name + '.js', browser)
   }
+  files.set('feedback.js', await read('src/web/feedback.js'))
   const session = await read('site/session.js', 'utf8')
   files.set('session.js', session.replace("'../src/routing.mjs'", "'./routing.js'"))
   files.set('share.png', await read('site/share.png'))

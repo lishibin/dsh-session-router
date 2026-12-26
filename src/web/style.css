@@ -194,6 +194,11 @@ dialog h2 { font-size: 17px; }
 #sheet-content .intro { color: var(--muted); margin: 4px 0 14px; }
 #sheet-content .subtle { font-size: 13px; margin: 14px 0; }
 #dialog-error { padding: 10px 24px; }
+.report-choice { font: inherit; display: block; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; width: 100%; padding: 10px; margin: 8px 0 12px; }
+.report-note { color: var(--muted); font-size: 13px; }
+.report-preview:not(:empty) { margin-top: 16px; background: var(--soft); padding: 16px; border-radius: 10px; }
+.report-preview p { margin-top: 8px; white-space: pre-line; }
+.report-link { display: inline-block; margin-top: 16px; color: var(--blue); }
 .actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding: 14px 18px; }
 .actions .push { margin-right: auto; }
 .mode { padding: 14px 0; display: flex; align-items: flex-start; gap: 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
