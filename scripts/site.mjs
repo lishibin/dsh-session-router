@@ -53,6 +53,8 @@ export async function assets() {
   files.set('feedback.js', await read('src/web/feedback.js'))
   const session = await read('site/session.js', 'utf8')
   files.set('session.js', session.replace("'../src/routing.mjs'", "'./routing.js'"))
+  const trial = await read('site/trial.js', 'utf8')
+  files.set('trial.js', trial.replace("'../src/web/feedback.js'", "'./feedback.js'"))
   files.set('share.png', await read('site/share.png'))
   return files
 }

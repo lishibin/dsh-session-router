@@ -2,7 +2,9 @@
 
 **[Try it online](https://lishibin.github.io/dsh-session-router/?lang=en)** · [中文](README.md) · [Download v0.2.0](https://github.com/lishibin/dsh-session-router/releases/tag/v0.2.0) · [Engineering](docs/engineering.md) · [Contribute](https://github.com/lishibin/dsh-session-router/blob/main/CONTRIBUTING.md) · [MIT](LICENSE)
 
-Manage all your DeepSeek Harness projects in one conversation. Ask FrameTwice for a video intro, then ask Locale Pinch to translate a button. “Make it shorter” stays with the translation. “Continue with the next step” shows both tasks for your approval.
+Manage all your DeepSeek Harness projects in one conversation. Ask FrameTwice for a video intro, then ask Locale Pinch to translate a button. Both projects reply. When you say “Continue”, who should get the message?
+
+**[Try three scenarios without installing anything](https://lishibin.github.io/dsh-session-router/?lang=en&demo=trial)**. Choose what you want to happen, then compare it with One Chat’s decisions. Your choices stay on this page. You can preview a feedback draft and decide whether to post it publicly on GitHub.
 
 [Try the two-project preview](https://lishibin.github.io/dsh-session-router/?lang=en&demo=continue) · [Routing tests](docs/routing.md) · [Report a route](https://github.com/lishibin/dsh-session-router/issues/new?template=routing.yml)
 

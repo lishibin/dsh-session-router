@@ -2,7 +2,9 @@
 
 **[在线试用](https://lishibin.github.io/dsh-session-router/?lang=zh)** · [English](README.en.md) · [下载 v0.2.0](https://github.com/lishibin/dsh-session-router/releases/tag/v0.2.0) · [工程说明](docs/engineering.md) · [参与贡献](https://github.com/lishibin/dsh-session-router/blob/main/CONTRIBUTING.md) · [MIT](LICENSE)
 
-在一个对话框里管理所有 DeepSeek Harness 项目。让 FrameTwice 写视频开场白，再让 Locale Pinch 翻译一个按钮。说“再短一点”，它会接着改按钮。说“继续下一步工作”，它会先把两项任务列给你看，确认后才分别继续。
+在一个对话框里管理所有 DeepSeek Harness 项目。让 FrameTwice 写视频开场白，再让 Locale Pinch 翻译一个按钮。两个项目都回复了。现在你只说一句“继续”，希望谁接手？
+
+**[试 3 个免安装场景](https://lishibin.github.io/dsh-session-router/?lang=zh&demo=trial)**，先选你希望的去向，再看 One Chat 如何处理。选择保留在本页。你可以预览反馈草稿，自行决定是否在 GitHub 上公开提交。
 
 [直接试用双项目续做](https://lishibin.github.io/dsh-session-router/?lang=zh&demo=continue) · [查看路由测试](docs/routing.md) · [反馈一次路由](https://github.com/lishibin/dsh-session-router/issues/new?template=routing.yml)
 

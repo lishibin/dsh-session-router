@@ -73,6 +73,8 @@ When preparing a new release, update `site/index.json` with the exact Git commit
 
 The [continuation demo](https://lishibin.github.io/dsh-session-router/?lang=en&demo=continue) opens with an unsent preview. Both the site and the installed panel render `src/web/feedback.js`. It builds a GitHub issue form URL solely from enumerated categories. Browser tests check the link, do not submit an issue, and reject private test markers in the draft. Bump `feedbackVersion` with the package version.
 
+The [three-scenario trial](https://lishibin.github.io/dsh-session-router/?lang=en&demo=trial) creates an independent `Playground` per follow-up. It holds the two tasks constant and varies the follow-up or the way they were sent. `site/trial.js` runs those cases after the visitor chooses, using the same local rules as the main demo. The trial never reads the active conversation. Drafts include the release, a shared scenario version, and fixed descriptions of the results and preferences. Opening the issue link shares those fields with GitHub. The discussion link carries no responses. No responses are collected in the background.
+
 ## Runtime
 
 - `src/client.js` registers a DSH sidebar panel, launches the same-origin app and mounts native interactions with a retained session reference. The client never invokes an approval callback on its own.

@@ -75,6 +75,74 @@ try {
     return { page, layout, traffic, shot, close }
   }
 
+  async function trial(page, layout, traffic, shot, base, direct = false) {
+    const click = selector => page.locator('#sheet ' + selector).first().click()
+    const choose = id => click('[data-pick=' + id + ']')
+    const pos = traffic.length
+    const before = await page.locator('#log').textContent()
+    const value = await page.inputValue('#text')
+    const step = async n => {
+      assert.match(await page.locator('#dialog-title').innerText(), new RegExp(n + ' / 3'))
+      assert.equal(await page.locator('.trial-option').count(), 4)
+      if (page.viewportSize().height >= 568) {
+        const visible = await page.locator('.trial-option').last().evaluate(node =>
+          node.getBoundingClientRect().bottom <= node.closest('#dialog-content').getBoundingClientRect().bottom + 1)
+        assert.ok(visible, base + ' · ' + n + ' · all choices should be visible')
+      }
+      assert.equal(await page.locator('.trial-history strong').count(), 2)
+      assert.equal(await page.locator('.trial a, .trial-result').count(), 0)
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'dialog-title')
+      await layout()
+    }
+    await step(1)
+    const original = await page.locator('.trial-context').innerText()
+    await shot(base + '-trial')
+    await choose('video')
+    await step(2)
+    await click('.trial-language')
+    assert.notEqual(await page.locator('.trial-context').innerText(), original)
+    await click('.back')
+    await click('.trial-language')
+    await step(1)
+    assert.equal(await page.locator('.trial-context').innerText(), original)
+    await choose('locale')
+    await choose('locale')
+    await step(3)
+    await shot(base + '-joint')
+    await choose('ask')
+    assert.equal(await page.locator('.trial-result').count(), 3)
+    assert.equal(await page.locator('.trial-result.different').count(), 1)
+    assert.equal(await page.locator('.trial a[href*="github.com"]').count(), 0)
+    await layout()
+    await shot(base + '-results')
+    await click('.trial-review')
+    assert.equal(await page.locator('.trial a').last().getAttribute('href'),
+      'https://github.com/deepseek-ai/deepseek-harness/discussions/16626')
+    const link = page.locator('.trial a').first()
+    const draft = new URL(await link.getAttribute('href'))
+    assert.equal(draft.origin + draft.pathname, 'https://github.com/lishibin/dsh-session-router/issues/new')
+    assert.equal(draft.searchParams.get('template'), 'routing.yml')
+    assert.equal(await link.getAttribute('referrerpolicy'), 'no-referrer')
+    assert.equal(await link.getAttribute('rel'), 'noopener noreferrer')
+    const copy = await page.locator('.trial code').textContent()
+    for (const field of ['title', 'observation', 'expected']) assert.ok(copy.includes(draft.searchParams.get(field)))
+    assert.doesNotMatch(copy, /FrameTwice|Locale Pinch|PRIVATE|should-never-load|\/Users/u)
+    assert.match(copy, /Trial 1/u)
+    await layout()
+    await shot(base + '-draft')
+    await click('.code-line button')
+    assert.equal(await page.evaluate(() => window.lastCopied), copy)
+    await click('.back')
+    await click('.trial-again')
+    await step(1)
+    await page.keyboard.press('Escape')
+    await page.locator('#sheet').waitFor({ state: 'hidden' })
+    if (direct) await page.waitForFunction(() => !new URL(location.href).searchParams.has('demo'))
+    assert.equal(await page.locator('#log').textContent(), before)
+    assert.equal(await page.inputValue('#text'), value)
+    assert.deepEqual(traffic.slice(pos), [], 'No requests during the trial or feedback preview')
+  }
+
   const sizes = [
     ['zh-CN', 1440, 900], ['en-US', 1280, 720], ['zh-CN', 1200, 630], ['zh-CN', 1024, 768],
     ['zh-CN', 390, 844, true], ['en-US', 360, 740, true], ['zh-CN', 320, 568, true],
@@ -82,7 +150,7 @@ try {
     ['en-US', 1200, 630], ['zh-CN', 375, 667, true], ['en-US', 390, 844, true],
   ]
   if (!live) for (const [locale, width, height, mobile] of sizes) {
-    const { page, shot, close } = await open(locale, width, height, mobile)
+    const { page, layout, traffic, shot, close } = await open(locale, width, height, mobile)
     const base = locale.slice(0, 2) + '-' + width
     assert.equal(await page.locator('#log').evaluate(n => n.scrollTop), 0)
     const overflow = await page.locator('#examples').evaluate(n => n.scrollWidth - n.clientWidth)
@@ -94,6 +162,11 @@ try {
       assert.ok(bottom <= height, base + ' project list cut off in share image at ' + bottom)
     }
     await shot(base)
+    if (width === 320 || width === 390 || height === 390 || width === 1440) {
+      await page.goto(server.url + '?lang=' + locale.slice(0, 2) + '&demo=trial')
+      await page.waitForSelector('.trial-options')
+      await trial(page, layout, traffic, shot, base, true)
+    }
     if (width === 1440 || width === 390) {
       await page.locator('[data-example=split]').click()
       await shot(base + '-split')
@@ -186,6 +259,8 @@ try {
     await shot('feedback-' + width)
     await page.keyboard.press('Escape')
     assert.equal(await page.inputValue('#text'), 'keep this draft')
+    await click('#hint')
+    await trial(page, layout, traffic, shot, 'draft-' + width)
     assert.deepEqual(traffic.slice(localOnly), [], 'typing and routing must make no requests')
     await click('#install')
     await layout()
@@ -232,10 +307,16 @@ try {
     await page.goto(server.url + '?demo=continue&lang=' + (phone ? 'en' : 'zh'))
     await page.waitForSelector('#turn-3 .resume')
     await layout()
+    await click('#hint')
+    await click('#close')
+    assert.equal(await page.locator('.resume .part').count(), 2)
     await click('.resume .cancel')
     assert.equal(await page.locator('#turn-3 .answer').count(), 0)
+    await page.goto(server.url + '?lang=' + (phone ? 'en' : 'zh') + '&demo=trial')
+    await page.waitForSelector('.trial-options')
+    await trial(page, layout, traffic, shot, 'link-' + width, true)
     await close()
-    console.log('Follow-up, split, review, clipboard, reset and privacy checks passed · ' + loc)
+    console.log('Follow-up, split, review, trials, clipboard, reset and privacy checks passed · ' + loc)
   }
   assert.deepEqual(errors, [])
 } finally {
