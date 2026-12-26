@@ -63,6 +63,9 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "test:host": "node scripts/test-host.mjs",
+    "demo": "node scripts/site.mjs --serve",
+    "build:demo": "node scripts/site.mjs",
+    "test:demo": "node scripts/test-site.mjs",
     "check": "node scripts/check.mjs"
   }
 }

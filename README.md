@@ -1,16 +1,42 @@
 # One Chat · DSH 总会话
 
-[English](README.en.md) · [下载 v0.1.0](https://github.com/lishibin/dsh-session-router/releases/tag/v0.1.0) · [工程说明](docs/engineering.md) · [参与贡献](https://github.com/lishibin/dsh-session-router/blob/main/CONTRIBUTING.md) · [MIT](LICENSE)
+**[在线试用](https://lishibin.github.io/dsh-session-router/?lang=zh)** · [English](README.en.md) · [下载 v0.1.0](https://github.com/lishibin/dsh-session-router/releases/tag/v0.1.0) · [工程说明](docs/engineering.md) · [参与贡献](https://github.com/lishibin/dsh-session-router/blob/main/CONTRIBUTING.md) · [MIT](LICENSE)
 
-用一个输入框管理多个 DeepSeek Harness 项目。说“FrameTwice 给产品演示想一句开场白”，再说“Locale Pinch 把‘添加语言’翻译成日文”，接着说“继续，再给一个更简短的版本”。第三条会回到 Locale Pinch，两个项目仍然各自保留上下文。
+用一个对话框管理多个 DeepSeek Harness 项目。先向 FrameTwice 要一句开场白，再让 Locale Pinch 翻译一个按钮。说“继续，再短一点”时，消息会回到翻译会话。说“回到上一个项目”就能接着改开场白。
 
-![两个项目与一次追问都在总会话中完成](docs/one-chat.png)
+[打开交互演示](https://lishibin.github.io/dsh-session-router/?lang=zh)，点击“同时处理两个项目”，确认分发，再分别查看两个项目收到的原文。演示运行插件的本地路由规则，使用虚构项目和示例回复。输入只留在当前页面，无需安装或提供密钥。
 
-*这是一个独立开发的 DSH Web 社区插件。截图来自真实浏览器，使用临时工作区及模拟模型回复。*
+## 快速安装
 
-## 安装
+已有 DSH Web 和模型配置时，在终端运行一条命令。
 
-需要能正常启动的 DSH Web、模型配置及其所需的 Node.js 环境。测试环境使用 Node.js 24.22.3、DSH 0.2.2-rc.5 和 0.3.0-rc.4。插件只注册在安装时选择的 Web 配置中。
+```bash
+dsh plugin --profile web add github:lishibin/dsh-session-router#v0.1.0
+```
+
+启动或重启 `dsh web`，从侧栏或“更多”打开“总会话”。这条命令使用 pnpm 安装指定 GitHub 版本。已在 macOS、Node.js 24.22.3 和 DSH 0.2.2-rc.5、0.3.0-rc.4 上验证。
+
+[![两个项目与一次追问都在总会话中完成](docs/one-chat.png)](https://lishibin.github.io/dsh-session-router/?lang=zh)
+
+*独立开发的非官方 DSH Web 插件。截图来自真实浏览器，使用临时工作区及模拟模型回复。*
+
+### 从 DSH 插件页安装
+
+如果当前版本支持[自定义插件索引](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.zh.md)，可以直接使用图形界面安装。
+
+1. 在“插件”里找到“实验性插件”，启用“自定义插件索引”。
+2. 打开“发现” → “添加索引源”，粘贴下方地址并添加。看到 One Chat 出现在列表后，关闭“索引源”窗口。
+3. 点击 One Chat 旁的“安装”，核对仓库 `lishibin/dsh-session-router` 和 [v0.1.0 对应的提交](https://github.com/lishibin/dsh-session-router/commit/e0b918814adcf4e99969417724ef85b2c6ef2d41)，再确认安装。
+4. 等待安装完成，点击[立即启用](https://github.com/lishibin/dsh-session-router/blob/main/.github/images/enable.png)。侧栏或“更多”里会出现“总会话”。
+
+```text
+https://lishibin.github.io/dsh-session-router/index.json
+```
+
+这是由本仓库维护的单插件索引，仅列出 One Chat。首次使用时建议开启“发送前确认”。
+
+<details>
+<summary>手动下载、SHA-256 校验和源码构建</summary>
 
 从 GitHub 下载[插件安装包](https://github.com/lishibin/dsh-session-router/releases/download/v0.1.0/dsh-session-router-0.1.0.tgz)和[校验文件](https://github.com/lishibin/dsh-session-router/releases/download/v0.1.0/SHA256SUMS)，将两个文件放在同一目录。也可以用 GitHub CLI 下载这两个文件。
 
@@ -30,7 +56,9 @@ dsh web
 
 从源码构建时，在仓库根目录执行 `npm ci` 和 `npm pack`，然后用 `dsh plugin --profile web add` 安装本地构建的 `.tgz`。GitHub 提供的 Source code 压缩包用于开发。[查看本版本测试记录](https://github.com/lishibin/dsh-session-router/blob/v0.1.0/VERIFICATION.md)。
 
-普通首页默认进入“总会话”。如果当前页面有指定目标的链接，或你已关闭首页偏好，从侧栏或“更多”打开“总会话”。右上角可以调整项目范围和路由方式。DSH 原生入口仍然可用。
+</details>
+
+普通首页默认进入“总会话”。带有目标的链接仍打开原目标。右上角可以调整首页偏好、项目范围和路由方式。DSH 原生入口仍然可用。
 
 ## 第一次使用
 

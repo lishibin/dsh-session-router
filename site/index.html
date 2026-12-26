@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="description" content="一个对话框，管理所有项目。在浏览器里试用 One Chat，看看 DSH Web 如何分配任务、延续会话和确认跨项目请求。One conversation for every DeepSeek Harness project.">
+  <meta property="og:title" content="One Chat · DSH 总会话">
+  <meta property="og:description" content="试试在同一个对话框切换项目、接着追问。Try one conversation across DeepSeek Harness projects.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://lishibin.github.io/dsh-session-router/share.png">
+  <meta property="og:image:alt" content="One Chat interactive demo with two projects and a routing explanation">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://lishibin.github.io/dsh-session-router/">
+  <title>One Chat · DSH 总会话</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <!-- icon-sprite -->
+  <header class="mast">
+    <div class="brand"><img src="./mark.svg" alt="" width="36" height="36">One Chat</div>
+    <span class="product">DeepSeek Harness</span>
+    <nav>
+      <button id="language" lang="en">EN</button>
+      <a id="github" href="https://github.com/lishibin/dsh-session-router" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <button class="primary" id="install" aria-haspopup="dialog">安装插件</button>
+    </nav>
+  </header>
+  <main>
+    <section class="chat" aria-labelledby="headline">
+      <div class="intro">
+        <div>
+          <h1 id="headline">一个对话框，管理所有项目</h1>
+          <p id="hint">试试接着追问，或切回上一个项目。</p>
+        </div>
+        <button id="reset" class="icon"></button>
+      </div>
+      <div id="log" tabindex="0" role="log" aria-live="polite" aria-relevant="additions">
+        <noscript>交互演示需要 JavaScript。<a href="https://github.com/lishibin/dsh-session-router#readme">查看安装说明 · Read installation guide</a></noscript>
+      </div>
+      <div class="composer">
+        <div id="examples"></div>
+        <div id="mobile-route"></div>
+        <form id="write" autocomplete="off">
+          <textarea id="text" rows="2" maxlength="2000" spellcheck="false" required></textarea>
+          <div class="actionbar">
+            <button type="button" id="mode" aria-pressed="false"></button>
+            <button type="button" id="status"></button>
+            <button id="send" type="submit" class="primary icon" disabled></button>
+          </div>
+        </form>
+        <p class="fineprint" id="privacy"></p>
+      </div>
+    </section>
+    <aside id="inspector" aria-labelledby="trace-title"></aside>
+  </main>
+  <dialog id="sheet" aria-labelledby="dialog-title">
+    <div class="dialog-head">
+      <h2 id="dialog-title"></h2>
+      <button class="icon" id="close"></button>
+    </div>
+    <div id="dialog-content"></div>
+  </dialog>
+  <div role="status" id="notice"></div>
+</body>
+</html>

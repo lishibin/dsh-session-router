@@ -15,7 +15,7 @@ assert.ok((await read('cordis.patch.yml')).includes('name: ' + manifest.name))
 
 let files = 0
 const code = []
-for (const dir of ['src', 'test', 'scripts']) {
+for (const dir of ['src', 'test', 'scripts', 'site']) {
   const entries = await readdir(join(root, dir), { recursive: true, withFileTypes: true })
   for (const entry of entries) {
     if (!entry.isFile() || !/\.[mc]?js$/u.test(entry.name)) continue

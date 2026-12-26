@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -11,6 +12,48 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const dsh = process.argv.includes('--next') ? join(root, '.lab/next/node_modules/.bin/dsh')
   : process.env.DSH_BIN ? resolve(process.env.DSH_BIN) : 'dsh'
 const clean = value => value.replace(/token=[^\s&]+/gi, 'token=[hidden]').replace(/\x1B\[[0-9;]*m/g, '')
+
+// Exercise each public installation path using a fresh profile. Keep the
+// source fixed to this project even when a local index is edited.
+async function installSource(pkg, home, run, hostVersion) {
+  const options = ['--release', '--github', '--index', '--published'].filter(flag => process.argv.includes(flag))
+  const override = process.env.ROUTER_PACKAGE
+  assert.ok(options.length + Number(Boolean(override)) <= 1, 'Select one installation source')
+  const [option] = options
+  if (!option) return { source: override ? resolve(override)
+    : join(home, run('npm', ['pack', '--silent', '--pack-destination', home], root)) }
+  if (option === '--release') {
+    console.log('Using the release tarball ' + pkg.name + '@' + pkg.version)
+    return { source: join(root, pkg.name + '-' + pkg.version + '.tgz') }
+  }
+  const index = JSON.parse(await readFile(join(root, 'site/index.json'), 'utf8'))
+  const plugin = index.plugins.find(p => p.name === pkg.name)
+  const { source, version } = plugin.versions[0]
+  assert.equal(source.type, 'git')
+  assert.equal(source.url, 'https://github.com/lishibin/dsh-session-router')
+  assert.match(source.commit, /^[a-f\d]{40}$/u)
+  assert.match(version, /^\d+\.\d+\.\d+$/u)
+  const locations = {
+    '--github': 'github:lishibin/dsh-session-router#v' + version,
+    '--index': 'git+' + source.url + '.git#' + source.commit,
+    '--published': source.url + '/releases/download/v' + version + '/' + pkg.name + '-' + version + '.tgz',
+  }
+  if (option === '--index') {
+    const req = createRequire(join(root, '.lab/next/package.json'))
+    const fromHost = name => import(pathToFileURL(req.resolve('@deepseek-ai/' + name)))
+    const { parseMarketIndex, marketInstallTarget } = await fromHost('dsh-plugin-market-index')
+    const { evaluatePluginCompatibility } = await fromHost('dsh-app-boot')
+    const parsed = parseMarketIndex(index, 'https://lishibin.github.io/dsh-session-router/index.json')
+    const bundle = parsed.plugins.find(p => p.name === pkg.name)
+    const selected = bundle.versions[0]
+    assert.equal(evaluatePluginCompatibility({ name: pkg.name, version, engines: selected.engines }, {}, hostVersion), undefined)
+    const { spec } = marketInstallTarget(pkg.name, selected)
+    assert.equal(spec, locations[option])
+    console.log('DSH index parser, version compatibility and commit pin verified')
+  }
+  console.log('Testing public installation from ' + locations[option])
+  return { source: locations[option], version }
+}
 
 export async function withProfile(test) {
   const home = await realpath(await mkdtemp(join(tmpdir(), 'router-test-')))
@@ -34,17 +77,27 @@ export async function withProfile(test) {
     const version = run(dsh, ['--version'])
     console.log('Testing DSH ' + version)
     const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
-    const release = process.argv.includes('--release') ? join(root, pkg.name + '-' + pkg.version + '.tgz') : undefined
-    const tgz = release ?? (process.env.ROUTER_PACKAGE ? resolve(process.env.ROUTER_PACKAGE)
-      : join(home, run('npm', ['pack', '--silent', '--pack-destination', home], root)))
-    if (release) console.log('Using the release tarball ' + pkg.name + '@' + pkg.version)
-    run(dsh, ['web', '--dump-config'])
-    run(dsh, ['plugin', '--profile', 'web', 'add', tgz])
+    const install = await installSource(pkg, home, run, version)
+    if (process.argv.includes('--discover')) {
+      assert.ok(process.argv.includes('--index') && process.argv.includes('--next'),
+        'Discover requires --index and --next')
+      const { discoverInstall } = await import('./discover.mjs')
+      await discoverInstall({ dsh, env, work, home, install })
+    } else {
+      if (!install.version) run(dsh, ['web', '--dump-config'])
+      run(dsh, ['plugin', '--profile', 'web', 'add', install.source])
+    }
+    const installed = join(home, 'profiles/web/node_modules', pkg.name, 'package.json')
+    const actual = JSON.parse(await readFile(installed, 'utf8'))
+    assert.equal(actual.name, pkg.name)
+    assert.equal(actual.version, install.version ?? pkg.version)
+    assert.equal(actual.dsh.client.platform, 'web')
     const patch = join(home, 'fixture.yml')
     const fixture = join(home, 'fixture.mjs')
     await writeFile(fixture, await readFile(new URL('../test/fixture.mjs', import.meta.url)))
     await writeFile(patch, '- insert:\n    - id: router-test\n      name: ' + JSON.stringify(pathToFileURL(fixture).href) + '\n')
-    console.log('Installed the npm archive in an isolated Web profile')
+    console.log(install.version ? 'Installed the public version in an isolated Web profile'
+      : 'Installed the npm archive in an isolated Web profile')
     await test({
       home, version,
       boot: (phase, runTest) => boot({ phase, runTest, env, patch, work, home }),

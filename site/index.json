@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "title": {
+    "en": "One Chat for DeepSeek Harness Web",
+    "zh": "One Chat · DSH 总会话"
+  },
+  "description": {
+    "en": "Community plugin by lishibin. The installer uses a pinned Git commit.",
+    "zh": "lishibin 独立维护的社区插件。安装来源固定到发布版本的 Git 提交。"
+  },
+  "plugins": [
+    {
+      "name": "dsh-session-router",
+      "title": {
+        "en": "One Chat",
+        "zh": "One Chat · 总会话"
+      },
+      "description": {
+        "en": "Route messages across projects, continue a native session and review split tasks in one DSH Web conversation.",
+        "zh": "用一个对话框管理多个项目。按上下文继续原会话，跨项目任务先预览再分发。"
+      },
+      "icon": "mark.svg",
+      "author": "lishibin",
+      "homepage": "https://github.com/lishibin/dsh-session-router#readme",
+      "repository": {
+        "url": "https://github.com/lishibin/dsh-session-router"
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1797947685,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/lishibin/dsh-session-router",
+            "commit": "e0b918814adcf4e99969417724ef85b2c6ef2d41"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5 <0.4.0"
+          }
+        }
+      ]
+    }
+  ]
+}
