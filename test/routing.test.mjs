@@ -49,6 +49,23 @@ test('ambiguous scope, exclusion, negation and pins do not silently retarget', a
   assert.equal(resolveTarget([frame], { project: frame.id, session: 'i18n' }), undefined)
 })
 
+test('switches with a conflicting scope and unknown addresses never reach the model', async () => {
+  let calls = 0
+  for (const text of ['@missing FrameTwice', '继续，＠not-here', '前个项目和这个项目一起做',
+    '别回上个项目', 'Don’t start a new chat', '回到上一个项目，继续 FrameTwice']) {
+    const result = await run(text, { classify: () => { calls++ } })
+    assert.equal(result.kind, 'choose', text)
+  }
+  assert.equal(calls, 0)
+  for (const text of ['@Locale Pinch 检查', '发到 hello@example.com，Locale Pinch 校对']) {
+    assert.deepEqual((await run(text)).target, recent[1])
+  }
+  const stale = { project: 'gone', session: 'old' }
+  for (const history of [[stale, ...recent], [recent[0], stale, recent[1]]]) {
+    assert.equal((await run('回到上个项目', { recent: history })).kind, 'choose')
+  }
+})
+
 test('only a bounded high-confidence candidate can route automatically', async () => {
   for (const obj of [
     { key: 'p99', confidence: 1 }, { key: 'p1s2', confidence: 1 }, { key: 'p1', confidence: 0.5 },

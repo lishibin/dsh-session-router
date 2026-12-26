@@ -1,11 +1,17 @@
 import { basename } from 'node:path'
 import { compact, fold, resolveTarget } from './catalog.mjs'
 
-const FOLLOW = /^(?:嗯|对|行|可以|好(?:的|了)?|明白|就这样|再试|继续|接着|刚才|基于刚才|这个|那个|它|那就|然后呢|下一步|再来|照做|按你说的|改成|换成|上面|按上面|上次|go ahead\b|yes\b|ok(?:ay)?\b|continue\b|do it\b|try again\b|what about (?:it|that)\b|keep going\b|next step\b|that one\b)/iu
-const PREVIOUS = /(?:回到|继续|切回|接着|再看)?(?:上一个|前一个|刚刚另一个)项目|(?:the )?previous project\b/iu
+// Short acknowledgements require a boundary. “行程规划” and “对外接口”
+// start with the same characters but carry no thread continuity.
+const ACK = /^(?:嗯+|对(?:的)?|行|可以|好(?:的|了)?|明白)(?=$|[\s,。.!?、]|吧|啊|呀|就按|继续|接着|下一步)/u
+const FOLLOW = /^(?:就这样|再试|继续|接着|刚才|基于刚才|这个|那个|它|那就|然后呢|下一步|再来|照做|按你说的|改成|换成|上面|按上面|上次|接上次|按刚才|换个说法|(?:能否|能|可以)?再(?:短|长|精简|简短|详细|具体|简洁)(?:一?点|些)|再给(?:我)?(?:几|一|两|二|三|\d+)个(?:版本|例子|方案)|(?:please )?(?:go ahead|yes|ok(?:ay)?|continue|do it|try again|what about (?:it|that)|keep going|next step|that one|what['’]s next|give me another (?:version|example|option)|(?:can you |could you )?make (?:it|that) (?:shorter|longer|clearer|more (?:concise|specific|detailed)))\b)/iu
+const follows = input => ACK.test(input) || FOLLOW.test(input)
+const PREVIOUS = /(?:上(?:一)?个|前(?:一)?个|刚刚另一个)项目|\bprevious project\b|\b(?:back to|return to|resume) (?:the )?last project\b/iu
+const OTHER = /(?:另一个|其他|其它|别的)项目|\b(?:another|a different|other) project\b/iu
+const COMPARE = /对比|比较|一起|同时|当前项目|这个项目|\b(?:compare|with|together|both|current project|this one)\b/iu
 const NEW_THREAD = /(?:新建|另开|新开|重新开|开一个新)(?:一个|个)?(?:会话|对话|话题)|\b(?:start|open|create) (?:a )?new (?:thread|conversation|session|chat)\b/iu
-const BROAD = /(?:所有|全部|各个|每个|多个).{0,4}(?:项目|工作区|仓库)|\b(?:all|each|every|both|across) (?:the |my )?(?:projects?|repos?(?:itories)?|workspaces?)\b/iu
-const NEGATION = /(?:不是|不要|别用|排除|不在|除了|不用|别再|而非|无需|不要在|并非)|\b(?:not|except|excluding|ignore|instead of|do not|don't)\b/iu
+const BROAD = /(?:所有|全部|各个|每个|多个|两个|几个|这俩|两边的|[2-9]个).{0,4}(?:项目|工作区|仓库)|\b(?:all|each|every|both|two|several|across) (?:the |my )?(?:projects?|repos?(?:itories)?|workspaces?)\b/iu
+const NEGATION = /(?:不是|不要|别用|别在|别去|别回|别切|别开|别新|排除|不在|除了|不用|别再|而非|无需|并非|不要再)|\b(?:not|except|excluding|ignore|instead of|don['’]t|never)\b/iu
 const SUMMARY = /^(?:(?:请|帮我|麻烦|我想|给我|看看|一下|现在|目前|最近|今天|的|汇总|总结|列出|查看|显示|整理|报告|各个|各|所有|全部|每个|项目|工作区|仓库|进展|进度|状态|概览|怎么样|如何|到哪了|进行得|有什么|有哪些|了|都|到哪一步|[？?，。！!\s])+|(?:please )?(?:summari[sz]e|show|list|report|check|give me|what is|what's)?\s*(?:the |my )?(?:status|summary|progress|overview)?\s*(?:of |for |across )?(?:all|each|every) (?:my )?(?:projects?|workspaces?|repos?)(?:'?(?:s)? (?:status|progress|overview|summary))?[.?! ]*)$/iu
 
 // A model guess alone shouldn't choose the destination of an irreversible
@@ -39,6 +45,19 @@ export function projectMatches(text, projects) {
   const input = fold(text)
   return projects.filter(project => [project.title, basename(project.path), ...project.aliases]
     .some(name => mentions(input, name)))
+}
+
+// An unknown address must not fall through to a name in the body or a
+// classifier guess. Exclude the @ in ordinary email addresses.
+function unknownAddress(input, matches) {
+  for (const hit of input.matchAll(/(?:^|[^\w.+-])@(?=\S)/gu)) {
+    const tail = input.slice(hit.index + hit[0].length)
+    if (!matches.some(p => [p.title, basename(p.path), ...p.aliases].some(value => {
+      const name = fold(value)
+      return name && tail.startsWith(name) && !/[a-z0-9_-]/u.test(tail[name.length] ?? '')
+    }))) return true
+  }
+  return false
 }
 
 function activeSession(project, recent) {
@@ -105,6 +124,7 @@ export function modelInput(text, projects, recent) {
     return { p, rank: score(words) + (p.id === recent[0]?.project ? 0.5 : 0) }
   }).sort((a, b) => b.rank - a.rank)
   let size = 0
+  let omittedThreads = false
   for (const { p } of ranked.slice(0, 64)) {
     const project = 'p' + candidates.length
     const preferred = activeSession(p, recent)
@@ -120,6 +140,7 @@ export function modelInput(text, projects, recent) {
     }
     size += JSON.stringify(row).length
     if (size > 16_000) break
+    if (threads.length !== p.sessions.length) omittedThreads = true
     candidates.push(row)
     // A project key resumes its unambiguous default, or creates a thread only
     // for an empty project. A project with no unique default needs a thread key.
@@ -129,7 +150,7 @@ export function modelInput(text, projects, recent) {
   return {
     data: { request: text.slice(0, 2400), candidates },
     targets,
-    incomplete: candidates.length < projects.length || text.length > 2400,
+    incomplete: omittedThreads || candidates.length < projects.length || text.length > 2400,
   }
 }
 
@@ -148,17 +169,24 @@ export function parseDecision(raw) {
 export async function route({ text, projects, recent = [], pin, mode = 'auto', classify, signal, blocked = false, unclearContext = false }) {
   const eligible = recent.filter(t => t.session && resolveTarget(projects, t))
   const matches = projectMatches(text, projects)
-  const newThread = NEW_THREAD.test(text)
+  const input = fold(text)
+  const newThread = NEW_THREAD.test(input)
+  const previousProject = PREVIOUS.test(input)
   const last = eligible[0]
   const current = last && resolveTarget(projects, last)
   if (!projects.length) return clarify('empty')
-  if (matches.length > 1 || BROAD.test(text)) return clarify('multiple', matches)
-  if (blocked || (matches.length && NEGATION.test(text))) return clarify('conflict', matches)
-  if (!matches.length && /^\s*@\S+/u.test(text)) return clarify('uncertain')
+  if (matches.length > 1 || BROAD.test(input)) return clarify('multiple', matches)
+  if (blocked || unknownAddress(input, matches) || OTHER.test(input) ||
+      previousProject && (unclearContext || matches.length || COMPARE.test(input))) return clarify('conflict', matches)
+  const scoped = matches.length ? matches : projects
+  const exact = namedSessions(text, scoped)
+  if ((matches.length || exact.length || previousProject || newThread) && NEGATION.test(input)) {
+    return clarify('conflict', matches)
+  }
   if (pin) {
     const fixed = resolveTarget(projects, pin)
     const threadConflict = namedSessions(text, projects).some(hit => hit.session.id !== pin.session)
-    if (!fixed || (matches.length && matches[0] !== fixed.project) || newThread || threadConflict) {
+    if (!fixed || (matches.length && matches[0] !== fixed.project) || previousProject || newThread || threadConflict) {
       return clarify('pinConflict', matches)
     }
     return choose(fixed.project, fixed.session, 'pinned')
@@ -168,24 +196,23 @@ export async function route({ text, projects, recent = [], pin, mode = 'auto', c
     const choice = choose(p, newThread ? null : s, newThread ? 'new' : reason)
     return mode === 'confirm' ? clarify('review', [p], choice.target) : choice
   }
-  const scoped = matches.length ? matches : projects
-  const exact = namedSessions(text, scoped)
   if (exact.length > 1) return clarify('duplicate', scoped)
   if (exact.length && !newThread) return decide(exact[0].project, exact[0].session, 'title')
   if (matches.length) {
     const project = matches[0]
     const session = activeSession(project, eligible)
     const many = project.sessions.filter(s => !s.blank || s.running || s.title).length > 1
-    if (newThread || session !== undefined && (!many || FOLLOW.test(text.trim()) || mode === 'local')) {
+    if (newThread || session !== undefined && (!many || follows(input) || mode === 'local')) {
       return decide(project, session, 'name')
     }
-  } else if (PREVIOUS.test(text)) {
-    const previous = eligible.find(t => t.project !== last?.project)
+  } else if (previousProject) {
+    if (!current || recent[0] !== last) return clarify('uncertain')
+    const previous = recent.find(t => t.project !== last.project)
     const selected = resolveTarget(projects, previous)
     return selected ? decide(selected.project, selected.session, 'previous') : clarify('uncertain')
-  } else if (FOLLOW.test(text.trim()) || newThread) {
-    if (unclearContext && projects.length > 1) return clarify('uncertain')
-    if (current && recent[0]?.session === last.session) return decide(current.project, current.session, 'follow')
+  } else if (follows(input) || newThread) {
+    if (unclearContext) return clarify('uncertain')
+    if (current && recent[0] === last) return decide(current.project, current.session, 'follow')
     if (newThread && projects.length === 1) return decide(projects[0], null, 'new')
     if (recent.length || projects.length > 1) return clarify('uncertain')
   }
